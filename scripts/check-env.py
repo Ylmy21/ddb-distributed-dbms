@@ -1,0 +1,117 @@
+"""环境自检：M1 验收用。
+
+用法: python scripts/check-env.py
+检查 Docker 引擎、compose 服务状态、Mongo 副本集、Redis、HDFS、生成数据是否就绪。
+"""
+
+import os
+import socket
+import subprocess
+import sys
+import urllib.request
+
+GENERATOR_DIR = r"D:\dbms\generator"
+
+EXPECTED_CONTAINERS = [
+    "mongo1a", "mongo1b", "arb1", "mongo2a", "mongo2b", "arb2",
+    "redis", "namenode", "datanode",
+]
+
+
+def ok(msg: str) -> None:
+    print(f"  [OK]   {msg}")
+
+
+def fail(msg: str) -> None:
+    print(f"  [FAIL] {msg}")
+
+
+def check_port(host: str, port: int, timeout: float = 2.0) -> bool:
+    try:
+        with socket.create_connection((host, port), timeout=timeout):
+            return True
+    except OSError:
+        return False
+
+
+def main() -> int:
+    all_ok = True
+
+    print("[1] Docker 引擎")
+    try:
+        out = subprocess.run(["docker", "version", "--format", "{{.Server.Version}}"],
+                             capture_output=True, text=True, timeout=15)
+        if out.returncode == 0:
+            ok(f"docker server {out.stdout.strip()}")
+        else:
+            fail("docker 引擎未运行（Docker Desktop 启动了吗？）")
+            all_ok = False
+    except Exception as e:  # noqa: BLE001
+        fail(f"docker 不可用: {e}")
+        return 1
+
+    print("[2] 容器状态")
+    ps = subprocess.run(["docker", "ps", "--format", "{{.Names}}\t{{.Status}}"],
+                        capture_output=True, text=True, timeout=15)
+    running = {}
+    for line in ps.stdout.splitlines():
+        name, _, status = line.partition("\t")
+        running[name] = status
+    for c in EXPECTED_CONTAINERS:
+        if c in running:
+            ok(f"{c}: {running[c]}")
+        else:
+            fail(f"{c} 未运行")
+            all_ok = False
+
+    print("[3] 副本集 / 缓存 / HDFS 端口")
+    for name, port in [("mongo1a(主)", 27017), ("mongo2a(主)", 27018),
+                       ("mongo1b(备)", 27019), ("mongo2b(备)", 27020),
+                       ("redis", 6379), ("hdfs-nn-ui", 50070), ("hdfs-dn", 50075)]:
+        if check_port("localhost", port):
+            ok(f"{name} 端口 {port}")
+        else:
+            fail(f"{name} 端口 {port} 不通")
+            all_ok = False
+
+    print("[4] 副本集状态")
+    for container in ("mongo1a", "mongo2a"):
+        r = subprocess.run(
+            ["docker", "exec", container, "mongosh", "--quiet", "--eval",
+             "try{print(rs.status().members.map(m=>m.name+'='+m.stateStr).join(','))}catch(e){print('NOT_INIT')}"],
+            capture_output=True, text=True, timeout=30)
+        out = r.stdout.strip()
+        if "PRIMARY" in out and "SECONDARY" in out and "ARBITER" in out:
+            ok(f"{container}: {out}")
+        else:
+            fail(f"{container}: {out or r.stderr.strip()[:100]}")
+            all_ok = False
+
+    print("[5] HDFS Web UI")
+    try:
+        with urllib.request.urlopen("http://localhost:50070/webhdfs/v1/?op=GETFILESTATUS", timeout=5) as resp:
+            ok(f"HDFS 响应 {resp.status}")
+    except Exception as e:  # noqa: BLE001
+        fail(f"HDFS WebUI 不可达: {e}")
+        all_ok = False
+
+    print("[6] 生成数据")
+    for rel in ("user.dat", "article.dat", "read.dat"):
+        p = os.path.join(GENERATOR_DIR, rel)
+        if os.path.exists(p):
+            size_mb = os.path.getsize(p) / 1048576
+            ok(f"{rel} ({size_mb:.0f} MB)")
+        else:
+            fail(f"{rel} 不存在（数据生成还没跑完？）")
+            all_ok = False
+    arts = os.path.join(GENERATOR_DIR, "articles")
+    if os.path.isdir(arts):
+        ok(f"articles/ 目录存在")
+
+    print()
+    print("M1 环境自检: " + ("全部通过 ✅" if all_ok else "存在未就绪项 ❌（见上）"))
+    return 0 if all_ok else 2
+
+
+if __name__ == "__main__":
+    sys.exit(main())
