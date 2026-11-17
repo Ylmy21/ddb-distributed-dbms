@@ -1,0 +1,29 @@
+"""集中配置：连接串、端口、路径。
+
+开发模式下应用跑在宿主机，通过 compose 发布的端口访问各容器。
+"""
+
+# ---- DBMS 节点（结构化数据）----
+# directConnection=True：避免驱动在宿主机上做副本集拓扑发现时
+# 解析容器内部主机名失败
+MONGO1_URI = "mongodb://localhost:27017/?directConnection=true"
+MONGO2_URI = "mongodb://localhost:27018/?directConnection=true"
+
+# ---- Redis ----
+REDIS_URL = "redis://localhost:6379/0"
+
+# ---- HDFS（WebHDFS REST）----
+# 开发模式从宿主机走 50070/50075；容器内/loader 容器改用 http://namenode:50070
+WEBHDFS_URL = "http://localhost:50070/webhdfs/v1"
+WEBHDFS_URL_INTERNAL = "http://namenode:50070/webhdfs/v1"
+
+# ---- 本地生成数据位置（加载器用）----
+GENERATOR_DIR = r"D:\dbms\generator"
+
+# ---- 表名 ----
+DB_NAME = "ddb"
+COLL_USER = "user"
+COLL_ARTICLE = "article"
+COLL_READ = "read"
+COLL_BEREAD = "beread"
+COLL_RANK = "popular_rank"

@@ -1,0 +1,122 @@
+name: ddb
+
+networks:
+  ddb-net:
+    name: ddb-net
+
+volumes:
+  mongo1a_data:
+  mongo1b_data:
+  mongo2a_data:
+  mongo2b_data:
+  namenode_data:
+  datanode_data:
+
+services:
+  # ================= DBMS1：rs0 = mongo1a(主) + mongo1b(热备) + arb1 =================
+  mongo1a:
+    image: mongo:7
+    container_name: mongo1a
+    command: ["mongod", "--replSet", "rs0", "--bind_ip_all"]
+    networks: [ddb-net]
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo1a_data:/data/db
+    restart: unless-stopped
+
+  mongo1b:
+    image: mongo:7
+    container_name: mongo1b
+    command: ["mongod", "--replSet", "rs0", "--bind_ip_all"]
+    networks: [ddb-net]
+    ports:
+      - "27019:27017"
+    volumes:
+      - mongo1b_data:/data/db
+    restart: unless-stopped
+
+  arb1:
+    image: mongo:7
+    container_name: arb1
+    command: ["mongod", "--replSet", "rs0", "--bind_ip_all"]
+    networks: [ddb-net]
+    restart: unless-stopped
+
+  # ================= DBMS2：rs1 = mongo2a(主) + mongo2b(热备) + arb2 =================
+  mongo2a:
+    image: mongo:7
+    container_name: mongo2a
+    command: ["mongod", "--replSet", "rs1", "--bind_ip_all"]
+    networks: [ddb-net]
+    ports:
+      - "27018:27017"
+    volumes:
+      - mongo2a_data:/data/db
+    restart: unless-stopped
+
+  mongo2b:
+    image: mongo:7
+    container_name: mongo2b
+    command: ["mongod", "--replSet", "rs1", "--bind_ip_all"]
+    networks: [ddb-net]
+    ports:
+      - "27020:27017"
+    volumes:
+      - mongo2b_data:/data/db
+    restart: unless-stopped
+
+  arb2:
+    image: mongo:7
+    container_name: arb2
+    command: ["mongod", "--replSet", "rs1", "--bind_ip_all"]
+    networks: [ddb-net]
+    restart: unless-stopped
+
+  # 一次性：初始化两个副本集（已初始化则跳过）
+  mongo-init:
+    image: mongo:7
+    container_name: mongo-init
+    depends_on: [mongo1a, mongo1b, arb1, mongo2a, mongo2b, arb2]
+    networks: [ddb-net]
+    volumes:
+      - ./mongo/init-rs.sh:/init-rs.sh:ro
+    entrypoint: ["bash", "/init-rs.sh"]
+    restart: "no"
+
+  # ================= Redis 缓存 =================
+  redis:
+    image: redis:7-alpine
+    container_name: redis
+    networks: [ddb-net]
+    ports:
+      - "6379:6379"
+    restart: unless-stopped
+
+  # ================= HDFS（伪分布式：1 NN + 1 DN）=================
+  namenode:
+    image: bde2020/hadoop-namenode:2.0.0-hadoop2.7.4-java8
+    container_name: namenode
+    networks: [ddb-net]
+    ports:
+      - "50070:50070"   # Web UI
+    env_file:
+      - ./hadoop/hadoop.env
+    environment:
+      CLUSTER_NAME: ddb
+    volumes:
+      - namenode_data:/hadoop/dfs/name
+    restart: unless-stopped
+
+  datanode:
+    image: bde2020/hadoop-datanode:2.0.0-hadoop2.7.4-java8
+    container_name: datanode
+    networks: [ddb-net]
+    ports:
+      - "50075:50075"   # WebHDFS 数据通道（加载器用）
+    env_file:
+      - ./hadoop/hadoop.env
+    volumes:
+      - datanode_data:/hadoop/dfs/data
+    depends_on: [namenode]
+    restart: unless-stopped

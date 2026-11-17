@@ -1,0 +1,22 @@
+# 课程原始材料（体积大/非代码）不进 git
+*.rar
+CourseProjectDescription.pdf
+Project Tutorial.pptx
+Description of data generation.docx
+_scripts_preview/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# 数据与日志
+data/
+*.dat
+*.log
+
+# IDE / 系统
+.idea/
+.DS_Store
+Thumbs.db

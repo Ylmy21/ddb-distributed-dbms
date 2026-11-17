@@ -1,0 +1,31 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(where python *)",
+      "Bash(where pdftotext *)",
+      "Bash(where py *)",
+      "Bash(py --version)",
+      "Bash(pdftotext -layout CourseProjectDescription.pdf -)",
+      "Bash(where unrar *)",
+      "Bash(where 7z)",
+      "Read(//c/Program Files/**)",
+      "Read(//c/Program Files/WinRAR/**)",
+      "Bash(\"C:\\\\Program Files\\\\WinRAR\\\\UnRAR.exe\" l -ibck db-generation.rar)",
+      "Bash(\"C:\\\\Program Files\\\\WinRAR\\\\UnRAR.exe\" lb db-generation.rar)",
+      "Bash(awk -F'\\\\\\\\' '{print $1}')",
+      "Bash(echo \"=== mongo diff exit: $?\")",
+      "Bash(echo \"=== sql diff exit: $?\")",
+      "Bash(powershell -NoProfile -Command 'Get-PSDrive -PSProvider FileSystem | Select-Object Name, @{n=\"UsedGB\";e={[math]::Round\\($_.Used/1GB,1\\)}}, @{n=\"FreeGB\";e={[math]::Round\\($_.Free/1GB,1\\)}} | Format-Table; \"RAM\\(GB\\): \" + [math]::Round\\(\\(Get-CimInstance Win32_ComputerSystem\\).TotalPhysicalMemory/1GB,1\\); \"CPU: \" + \\(Get-CimInstance Win32_Processor\\).Name')",
+      "Bash(wsl --status)",
+      "Bash(iconv -f UTF-16LE -t UTF-8)",
+      "Bash(wsl -l -v)",
+      "Bash(docker --version)",
+      "Bash(docker info *)",
+      "Bash(winget install *)",
+      "Read(//d/dbms/generator/**)",
+      "Bash(D:/anaconda3/python.exe genTable_mongoDB10G.py)",
+      "Bash(git add *)",
+      "Bash(git commit *)"
+    ]
+  }
+}
