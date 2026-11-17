@@ -10,7 +10,29 @@ import subprocess
 import sys
 import urllib.request
 
+# Windows 控制台默认 GBK，避免中文/emoji 输出崩溃
+sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+
 GENERATOR_DIR = r"D:\dbms\generator"
+
+# docker 不在 PATH 时（如安装后未重开终端），回退到默认安装路径
+DOCKER_CANDIDATES = [
+    "docker",
+    r"C:\Program Files\Docker\Docker\resources\bin\docker.exe",
+]
+
+
+def find_docker() -> str | None:
+    for cand in DOCKER_CANDIDATES:
+        try:
+            r = subprocess.run([cand, "version", "--format", "client"],
+                               capture_output=True, text=True, timeout=15,
+                               creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0)
+            if r.returncode == 0:
+                return cand
+        except (FileNotFoundError, subprocess.TimeoutExpired):
+            continue
+    return None
 
 EXPECTED_CONTAINERS = [
     "mongo1a", "mongo1b", "arb1", "mongo2a", "mongo2b", "arb2",
@@ -37,9 +59,13 @@ def check_port(host: str, port: int, timeout: float = 2.0) -> bool:
 def main() -> int:
     all_ok = True
 
+    docker = find_docker()
     print("[1] Docker 引擎")
+    if docker is None:
+        fail("docker 不可用：PATH 里没有，默认安装路径也没有")
+        return 1
     try:
-        out = subprocess.run(["docker", "version", "--format", "{{.Server.Version}}"],
+        out = subprocess.run([docker, "version", "--format", "{{.Server.Version}}"],
                              capture_output=True, text=True, timeout=15)
         if out.returncode == 0:
             ok(f"docker server {out.stdout.strip()}")
@@ -51,7 +77,7 @@ def main() -> int:
         return 1
 
     print("[2] 容器状态")
-    ps = subprocess.run(["docker", "ps", "--format", "{{.Names}}\t{{.Status}}"],
+    ps = subprocess.run([docker, "ps", "--format", "{{.Names}}\t{{.Status}}"],
                         capture_output=True, text=True, timeout=15)
     running = {}
     for line in ps.stdout.splitlines():
@@ -77,7 +103,7 @@ def main() -> int:
     print("[4] 副本集状态")
     for container in ("mongo1a", "mongo2a"):
         r = subprocess.run(
-            ["docker", "exec", container, "mongosh", "--quiet", "--eval",
+            [docker, "exec", container, "mongosh", "--quiet", "--eval",
              "try{print(rs.status().members.map(m=>m.name+'='+m.stateStr).join(','))}catch(e){print('NOT_INIT')}"],
             capture_output=True, text=True, timeout=30)
         out = r.stdout.strip()
@@ -109,7 +135,7 @@ def main() -> int:
         ok(f"articles/ 目录存在")
 
     print()
-    print("M1 环境自检: " + ("全部通过 ✅" if all_ok else "存在未就绪项 ❌（见上）"))
+    print("M1 环境自检: " + ("全部通过 [PASS]" if all_ok else "存在未就绪项 [FAIL]（见上）"))
     return 0 if all_ok else 2
 
 

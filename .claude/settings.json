@@ -25,7 +25,26 @@
       "Read(//d/dbms/generator/**)",
       "Bash(D:/anaconda3/python.exe genTable_mongoDB10G.py)",
       "Bash(git add *)",
-      "Bash(git commit *)"
+      "Bash(git commit *)",
+      "Bash(git rm *)",
+      "Read(//c/Users/yuanl/**)",
+      "Bash(curl -s -o /dev/null -w \"  %{http_code}  %{time_total}s\\\\n\" --max-time 8 -I https://desktop.docker.com/win/main/amd64/Docker%20Desktop%20Installer.exe)",
+      "Bash(curl -s -o /dev/null -w \"  %{http_code}  %{time_total}s\\\\n\" --max-time 8 -I https://download.docker.com/linux/ubuntu/gpg)",
+      "Bash(curl -s -o /dev/null -w \"  %{http_code}  %{time_total}s\\\\n\" --max-time 8 -I https://mirrors.aliyun.com/docker-ce/linux/ubuntu/gpg)",
+      "Bash(curl -s -o /dev/null -w \"  %{http_code}  %{time_total}s\\\\n\" --max-time 8 -I https://registry-1.docker.io/v2/)",
+      "Bash(taskkill //PID 37920 //T //F)",
+      "Bash(curl -sI --max-time 10 \"https://desktop.docker.com/win/main/amd64/Docker%20Desktop%20Installer.exe\")",
+      "Bash(tail -2 \"C:\\\\Users\\\\yuanl\\\\AppData\\\\Local\\\\Temp\\\\claude\\\\d40c6f6fb37e266d\\\\1aea158d-a4f0-4a43-af07-539c04e7c889\\\\tasks\\\\bh82rftxc.output\"; ls -la /d/dbms/DockerDesktopInstaller.exe)",
+      "Read(//d/dbms/**)",
+      "Bash(/d/dbms/DockerDesktopInstaller.exe install *)",
+      "Bash(echo \"installer exit code: $?\")",
+      "Bash(\"/c/Program Files/Docker/Docker/resources/bin/docker.exe\" --version)",
+      "Bash(powershell -NoProfile -Command 'Start-Process \"C:\\\\Program Files\\\\Docker\\\\Docker\\\\Docker Desktop.exe\"')",
+      "Bash(D:/anaconda3/python.exe scripts/check-env.py)",
+      "Bash(echo \"exit=$?\")"
+    ],
+    "additionalDirectories": [
+      "c:\\Users\\yuanl"
     ]
   }
 }
