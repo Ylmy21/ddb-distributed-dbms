@@ -20,7 +20,7 @@ services:
     command: ["mongod", "--replSet", "rs0", "--bind_ip_all"]
     networks: [ddb-net]
     ports:
-      - "27017:27017"
+      - "127.0.0.1:27017:27017"
     volumes:
       - mongo1a_data:/data/db
     restart: unless-stopped
@@ -31,7 +31,7 @@ services:
     command: ["mongod", "--replSet", "rs0", "--bind_ip_all"]
     networks: [ddb-net]
     ports:
-      - "27019:27017"
+      - "127.0.0.1:27019:27017"
     volumes:
       - mongo1b_data:/data/db
     restart: unless-stopped
@@ -50,7 +50,7 @@ services:
     command: ["mongod", "--replSet", "rs1", "--bind_ip_all"]
     networks: [ddb-net]
     ports:
-      - "27018:27017"
+      - "127.0.0.1:27018:27017"
     volumes:
       - mongo2a_data:/data/db
     restart: unless-stopped
@@ -61,7 +61,7 @@ services:
     command: ["mongod", "--replSet", "rs1", "--bind_ip_all"]
     networks: [ddb-net]
     ports:
-      - "27020:27017"
+      - "127.0.0.1:27020:27017"
     volumes:
       - mongo2b_data:/data/db
     restart: unless-stopped
@@ -88,9 +88,10 @@ services:
   redis:
     image: redis:7-alpine
     container_name: redis
+    command: ["redis-server", "--requirepass", "ddb_redis_2026!secure"]
     networks: [ddb-net]
     ports:
-      - "6379:6379"
+      - "127.0.0.1:6379:6379"
     restart: unless-stopped
 
   # ================= HDFS（伪分布式：1 NN + 1 DN）=================
@@ -99,7 +100,7 @@ services:
     container_name: namenode
     networks: [ddb-net]
     ports:
-      - "50070:50070"   # Web UI
+      - "127.0.0.1:50070:50070"   # Web UI
     env_file:
       - ./hadoop/hadoop.env
     environment:
@@ -113,7 +114,7 @@ services:
     container_name: datanode
     networks: [ddb-net]
     ports:
-      - "50075:50075"   # WebHDFS 数据通道（加载器用）
+      - "127.0.0.1:50075:50075"   # WebHDFS 数据通道（加载器用）
     env_file:
       - ./hadoop/hadoop.env
     volumes:

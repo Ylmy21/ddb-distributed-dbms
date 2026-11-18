@@ -15,6 +15,31 @@ sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
 GENERATOR_DIR = r"D:\dbms\generator"
 
+REDIS_PASSWORD = "ddb_redis_2026!secure"
+
+
+def redis_security_check() -> tuple[bool, bool]:
+    """返回 (未认证被拒绝, 认证后可用)。用原始 RESP 协议，不依赖第三方库。"""
+    # 1) 不带密码 PING：必须被拒绝（-NOAUTH），证明认证已开启
+    noauth_rejected = False
+    try:
+        with socket.create_connection(("127.0.0.1", 6379), timeout=2) as s:
+            s.sendall(b"PING\r\n")
+            resp = s.recv(128)
+            noauth_rejected = resp.startswith(b"-")
+    except OSError:
+        pass
+    # 2) 带密码 AUTH+PING：必须 +PONG，证明密码正确、服务可用
+    authed_ok = False
+    try:
+        with socket.create_connection(("127.0.0.1", 6379), timeout=2) as s:
+            s.sendall(f"AUTH {REDIS_PASSWORD}\r\nPING\r\n".encode())
+            resp = s.recv(128)
+            authed_ok = b"+PONG" in resp
+    except OSError:
+        pass
+    return noauth_rejected, authed_ok
+
 # docker 不在 PATH 时（如安装后未重开终端），回退到默认安装路径
 DOCKER_CANDIDATES = [
     "docker",
@@ -99,6 +124,19 @@ def main() -> int:
         else:
             fail(f"{name} 端口 {port} 不通")
             all_ok = False
+
+    print("[3.5] Redis 安全加固校验")
+    noauth_rejected, authed_ok = redis_security_check()
+    if noauth_rejected:
+        ok("未认证请求被拒绝（-NOAUTH）——认证已开启")
+    else:
+        fail("未认证 PING 未被拒绝：requirepass 没生效？")
+        all_ok = False
+    if authed_ok:
+        ok("密码认证后 PING 正常")
+    else:
+        fail("带密码 PING 失败：密码不对或服务异常")
+        all_ok = False
 
     print("[4] 副本集状态")
     for container in ("mongo1a", "mongo2a"):

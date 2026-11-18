@@ -10,7 +10,10 @@ MONGO1_URI = "mongodb://localhost:27017/?directConnection=true"
 MONGO2_URI = "mongodb://localhost:27018/?directConnection=true"
 
 # ---- Redis ----
-REDIS_URL = "redis://localhost:6379/0"
+# 安全整改（2026-11-18，校园网通报）：Redis 已启用密码认证，且所有服务端口
+# 仅绑定 127.0.0.1（见 deploy/docker-compose.yml），不对局域网/公网开放
+REDIS_PASSWORD = "ddb_redis_2026!secure"
+REDIS_URL = f"redis://:{REDIS_PASSWORD}@127.0.0.1:6379/0"
 
 # ---- HDFS（WebHDFS REST）----
 # 开发模式从宿主机走 50070/50075；容器内/loader 容器改用 http://namenode:50070
