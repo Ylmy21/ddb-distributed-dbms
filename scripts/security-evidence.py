@@ -74,17 +74,18 @@ def collect() -> dict:
                   "Get-NetFirewallRule -DisplayName 'CampusFix*' | Select-Object DisplayName,Enabled,Action,Direction | Format-Table -AutoSize"])).strip()
     data["firewall"] = fw or "未找到 CampusFix 规则！"
 
-    # [4] 局域网不可达
-    lan = text(sh(["powershell", "-NoProfile", "-Command",
-                   "(Get-NetIPAddress -AddressFamily IPv4 | Where-Object {$_.IPAddress -notlike '127.*' -and $_.IPAddress -notlike '169.254.*'} | Select-Object -First 1).IPAddress"])).strip()
+    # [4] 所有非回环网卡逐一测试（物理网卡/虚拟网卡都要测，才算全网卡不可达）
+    ips = [x.strip() for x in text(sh(["powershell", "-NoProfile", "-Command",
+        "(Get-NetIPAddress -AddressFamily IPv4 | Where-Object {$_.IPAddress -notlike '127.*' -and $_.IPAddress -notlike '169.254.*'}).IPAddress"])).splitlines() if x.strip()]
     reach = []
     for p in PORTS:
-        try:
-            with socket.create_connection((lan, p), timeout=2):
-                reach.append((p, "仍然可连通 —— 异常！", False))
-        except OSError:
-            reach.append((p, "无法连接（已关闭，符合预期）", True))
-    data["lan_ip"], data["reach"] = lan, reach
+        for ip in ips:
+            try:
+                with socket.create_connection((ip, p), timeout=2):
+                    reach.append((ip, p, "仍然可连通 —— 异常！", False))
+            except OSError:
+                reach.append((ip, p, "无法连接（已关闭，符合预期）", True))
+    data["lan_ips"], data["reach"] = ips, reach
 
     return data
 
@@ -104,18 +105,18 @@ td,th{border:1px solid #d0d7de;padding:6px 10px;text-align:left}
 
 def render(d: dict) -> str:
     rows = "\n".join(
-        f"<tr><td>{p}</td><td class='{'ok' if ok else 'bad'}'>{msg}</td></tr>"
-        for p, msg, ok in d["reach"])
+        f"<tr><td>{esc(ip)}</td><td>{p}</td><td class='{'ok' if ok else 'bad'}'>{msg}</td></tr>"
+        for ip, p, msg, ok in d["reach"])
     netstat = "\n".join(esc(x) for x in d["netstat"])
     noauth_ok = d["noauth"].startswith("-")
     authed_ok = "+PONG" in d["authed"]
-    all_closed = all(ok for _, _, ok in d["reach"])
+    all_closed = all(ok for _, _, _, ok in d["reach"])
     overall = noauth_ok and authed_ok and all_closed and "未找到" not in d["firewall"]
 
     return f"""<!DOCTYPE html><html lang="zh"><head><meta charset="utf-8">
-<title>Redis 安全加固证据</title><style>{CSS}</style></head><body>
-<h1>Redis 安全加固结果证明</h1>
-<p class="note">生成时间：{d['time']}　|　设备：本机（Docker 容器化部署）</p>
+<title>服务端口安全加固证据（Redis / Hadoop HDFS / MongoDB）</title><style>{CSS}</style></head><body>
+<h1>服务端口安全加固结果证明（Redis / Hadoop HDFS / MongoDB）</h1>
+<p class="note">生成时间：{d['time']}　|　设备：本机（Docker 容器化部署，含 Hadoop 伪分布式 HDFS）</p>
 
 <h2>[1] 端口绑定：所有服务仅监听 127.0.0.1（等价于 redis.conf 的 bind 127.0.0.1）</h2>
 <p>docker ps 端口映射（发布地址全部为 127.0.0.1，无 0.0.0.0）：</p>
@@ -130,11 +131,13 @@ def render(d: dict) -> str:
 <h2>[3] Windows 防火墙入站阻断规则</h2>
 <pre>{esc(d['firewall'])}</pre>
 
-<h2>[4] 从本机局域网 IP 访问（{esc(d['lan_ip'])}）——应全部无法连接</h2>
-<table><tr><th>端口</th><th>结果</th></tr>{rows}</table>
+<h2>[4] 从本机全部非回环网卡 IP 访问——应全部无法连接</h2>
+<p class="note">测试覆盖网卡：{esc(', '.join(d['lan_ips']))}</p>
+<table><tr><th>网卡 IP</th><th>端口</th><th>结果</th></tr>{rows}</table>
 
-<div class="concl"><b>结论：</b>Redis 已完成三项加固——绑定本机回环(127.0.0.1) + 密码认证(requirepass) +
-防火墙入站阻断；实测局域网侧全部端口不可达，服务不对校园网开放。
+<div class="concl"><b>结论：</b>Redis / Hadoop HDFS / MongoDB 全部服务已完成加固——端口仅绑定本机回环(127.0.0.1)，
+Redis 启用密码认证，Hadoop HDFS（50070/50075）不对任何网卡开放，且防火墙入站规则阻断；
+实测所有非回环网卡访问全部端口均不可达，服务不对校园网/外网开放。
 {'全部检查通过。' if overall else '注意：存在异常项，请检查！'}</div>
 </body></html>"""
 
