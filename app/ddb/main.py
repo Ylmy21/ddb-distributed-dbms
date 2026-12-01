@@ -1,11 +1,13 @@
 """FastAPI 入口。
 
-/health 健康检查；/api/* 查询与计算管道；/ 控制台静态页。
+/health 健康检查；/api/* 查询与计算管道；/monitor/* 监控；/ 控制台静态页。
 """
 
 import os
+import time
+from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pymongo import MongoClient
@@ -13,17 +15,29 @@ from redis import Redis
 
 from . import config
 from .api import router as api_router
+from .monitor import monitor, router as monitor_router
 
-app = FastAPI(title="DDB Data Center", version="0.3.0")
+
+@asynccontextmanager
+async def _lifespan(app: FastAPI):
+    monitor.start()
+    yield
+    monitor.stop()
+
+
+app = FastAPI(title="DDB Data Center", version="0.4.0", lifespan=_lifespan)
 app.include_router(api_router)
-
-_static = os.path.join(os.path.dirname(__file__), "static")
-app.mount("/static", StaticFiles(directory=_static), name="static")
+app.include_router(monitor_router)
 
 
-@app.get("/", include_in_schema=False)
-def index():
-    return FileResponse(os.path.join(_static, "index.html"))
+@app.middleware("http")
+async def count_requests(request: Request, call_next):
+    t0 = time.time()
+    resp = await call_next(request)
+    monitor.note_request(request.url.path)
+    resp.headers["X-Response-Ms"] = f"{(time.time() - t0) * 1000:.1f}"
+    return resp
+
 
 _mongo1 = MongoClient(config.MONGO1_URI, serverSelectionTimeoutMS=1500)
 _mongo2 = MongoClient(config.MONGO2_URI, serverSelectionTimeoutMS=1500)
@@ -49,3 +63,12 @@ def health() -> dict:
         "mongo2": _mongo_ok(_mongo2),
         "redis": redis_ok,
     }
+
+
+_static = os.path.join(os.path.dirname(__file__), "static")
+app.mount("/static", StaticFiles(directory=_static), name="static")
+
+
+@app.get("/", include_in_schema=False)
+def index():
+    return FileResponse(os.path.join(_static, "index.html"))

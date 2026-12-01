@@ -19,6 +19,8 @@ REDIS_URL = f"redis://:{REDIS_PASSWORD}@127.0.0.1:6379/0"
 # 开发模式从宿主机走 50070/50075；容器内/loader 容器改用 http://namenode:50070
 WEBHDFS_URL = "http://localhost:50070/webhdfs/v1"
 WEBHDFS_URL_INTERNAL = "http://namenode:50070/webhdfs/v1"
+WEBHDFS_NN_JMX = ("http://localhost:50070/jmx"
+                  "?qry=Hadoop:service=NameNode,name=NameNodeInfo")
 
 # ---- 本地生成数据位置（加载器用）----
 GENERATOR_DIR = r"D:\dbms\generator"
