@@ -303,6 +303,34 @@ def admin_compute_ranks():
     return compute_ranks(r)
 
 
+# ---------- O-c：摘除节点 / 恢复 / 重平衡 ----------
+
+@router.post("/admin/drop-node")
+@failover_retry
+def admin_drop_node(node: str, target: str | None = None):
+    """摘除一个 DBMS：独占片段数据迁走，多副本片段改目录；随后路由自动跟随。"""
+    from .ops import drop_node
+    try:
+        return drop_node(r, node, target)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
+
+@router.post("/admin/restore")
+def admin_restore():
+    """恢复默认分片目录（配合 /admin/rebalance 清理错位数据）。"""
+    from .ops import restore_catalog
+    return restore_catalog(r)
+
+
+@router.post("/admin/rebalance")
+@failover_retry
+def admin_rebalance():
+    """按目录清理各节点上不属于它的片段文档。"""
+    from .ops import rebalance
+    return rebalance(r)
+
+
 @router.get("/popular/{granularity}")
 def popular(granularity: str, period: str | None = None):
     """Top-5 热门文章 + 详情（作业要求 5：Be-Read ⋈ Article，含正文/图/视频位置）。"""

@@ -80,7 +80,10 @@
       "Bash(curl -s -X POST http://127.0.0.1:8000/articles -H \"Content-Type: application/json\" -d \"{\\\\\"category\\\\\":\\\\\"technology\\\\\",\\\\\"title\\\\\":\\\\\"test-tech-article\\\\\"}\")",
       "Bash(D:/anaconda3/python.exe -)",
       "Bash(D:/anaconda3/python.exe -c \"import socket; print\\('localhost ->', socket.getaddrinfo\\('localhost', 80\\)[0][4]\\); print\\('127.0.0.1 ->', socket.getaddrinfo\\('127.0.0.1', 80\\)[0][4]\\)\")",
-      "Bash(timeout 12 D:/anaconda3/python.exe -m uvicorn ddb.main:app --host 127.0.0.1 --port 8000)"
+      "Bash(timeout 12 D:/anaconda3/python.exe -m uvicorn ddb.main:app --host 127.0.0.1 --port 8000)",
+      "Bash(powershell -NoProfile -Command 'Get-NetTCPConnection -LocalPort 8000 -State Listen -ErrorAction SilentlyContinue | ForEach-Object { Stop-Process -Id $_.OwningProcess -Force }')",
+      "Bash(D:/anaconda3/python.exe -c \"import ddb.main; print\\('import ok'\\)\")",
+      "Bash(curl -s -w \"\\\\nHTTP %{http_code}, %{time_total}s\\\\n\" -X POST --max-time 120 http://127.0.0.1:8000/admin/rebalance)"
     ],
     "additionalDirectories": [
       "c:\\Users\\yuanl"
