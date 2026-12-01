@@ -44,12 +44,18 @@ _mongo2 = MongoClient(config.MONGO2_URI, serverSelectionTimeoutMS=1500)
 _redis = Redis.from_url(config.REDIS_URL, socket_timeout=1.5)
 
 
-def _mongo_ok(client: MongoClient) -> dict:
-    try:
-        hello = client.admin.command("hello")
-        return {"ok": True, "setName": hello.get("setName"), "isWritablePrimary": hello.get("isWritablePrimary")}
-    except Exception as e:  # noqa: BLE001
-        return {"ok": False, "error": str(e).split("(")[0].strip()}
+def _mongo_ok(cands: list[str]) -> dict:
+    """逐候选探测（O-a：主宕后自动发现备节点接管）。"""
+    for uri in cands:
+        try:
+            cli = MongoClient(uri, serverSelectionTimeoutMS=1200)
+            hello = cli.admin.command("hello")
+            if hello.get("isWritablePrimary"):
+                return {"ok": True, "setName": hello.get("setName"),
+                        "via": uri.rsplit("/", 2)[-2]}
+        except Exception:  # noqa: BLE001
+            continue
+    return {"ok": False}
 
 
 @app.get("/health")
@@ -59,8 +65,10 @@ def health() -> dict:
     except Exception:  # noqa: BLE001
         redis_ok = False
     return {
-        "mongo1": _mongo_ok(_mongo1),
-        "mongo2": _mongo_ok(_mongo2),
+        "mongo1": _mongo_ok(["mongodb://127.0.0.1:27017/?directConnection=true",
+                             "mongodb://127.0.0.1:27019/?directConnection=true"]),
+        "mongo2": _mongo_ok(["mongodb://127.0.0.1:27018/?directConnection=true",
+                             "mongodb://127.0.0.1:27020/?directConnection=true"]),
         "redis": redis_ok,
     }
 

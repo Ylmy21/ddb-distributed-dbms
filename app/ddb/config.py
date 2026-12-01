@@ -27,7 +27,11 @@ GENERATOR_DIR = r"D:\dbms\generator"
 
 # ---- 表名 ----
 DB_NAME = "ddb"
-META_DB = "ddb_meta"   # 分配目录所在库（在 DBMS1 上）
+META_DB = "ddb_meta"   # 分配目录所在库（在 DBMS1 副本集里，主宕自动漂移到备）
+
+# catalog 物理位置的锚点（部署参数；其余一切节点信息都从 catalog 读）
+META_CANDIDATES = ["mongodb://127.0.0.1:27017/?directConnection=true",
+                   "mongodb://127.0.0.1:27019/?directConnection=true"]
 COLL_USER = "user"
 COLL_ARTICLE = "article"
 COLL_READ = "read"

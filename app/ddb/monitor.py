@@ -84,6 +84,7 @@ class Monitor:
                                   if db[c].estimated_document_count() > 0}
         except Exception as e:  # noqa: BLE001
             out.update({"ok": False, "error": str(e).split("(")[0][:60]})
+            r.invalidate(node)   # O-a：当前候选失效，下个采样周期重选新主
         return out
 
     def _redis_stats(self) -> dict:

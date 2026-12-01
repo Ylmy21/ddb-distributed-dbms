@@ -18,13 +18,19 @@ import sys
 from pymongo import MongoClient
 
 # ---- 节点注册表 ----
-# uri      容器网络内部地址（loader 在网络内用它）
-# uri_host 宿主机视角地址（app 在宿主机上用它，端口为 compose 发布的 127.0.0.1 端口）
+# 一个 node = 一个逻辑 DBMS（副本集）。candidates 按优先级列出成员连接串：
+#   uri_candidates      容器网络内（loader 用）
+#   uri_host_candidates 宿主机视角（app 用，端口为 compose 发布的 127.0.0.1 端口）
+# 中间件在主节点故障时逐个探测 hello() 切到新主（应用层 failover，O-a）
 NODES = {
     "mongo1a": {
         "label": "DBMS1",
         "uri": "mongodb://mongo1a:27017/?directConnection=true",
         "uri_host": "mongodb://127.0.0.1:27017/?directConnection=true",
+        "uri_candidates": ["mongodb://mongo1a:27017/?directConnection=true",
+                           "mongodb://mongo1b:27017/?directConnection=true"],
+        "uri_host_candidates": ["mongodb://127.0.0.1:27017/?directConnection=true",
+                                "mongodb://127.0.0.1:27019/?directConnection=true"],
         "replset": "rs0",
         "role": "active",
     },
@@ -32,6 +38,10 @@ NODES = {
         "label": "DBMS2",
         "uri": "mongodb://mongo2a:27017/?directConnection=true",
         "uri_host": "mongodb://127.0.0.1:27018/?directConnection=true",
+        "uri_candidates": ["mongodb://mongo2a:27017/?directConnection=true",
+                           "mongodb://mongo2b:27017/?directConnection=true"],
+        "uri_host_candidates": ["mongodb://127.0.0.1:27018/?directConnection=true",
+                                "mongodb://127.0.0.1:27020/?directConnection=true"],
         "replset": "rs1",
         "role": "active",
     },

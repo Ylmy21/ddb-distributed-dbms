@@ -18,7 +18,7 @@ from fastapi import APIRouter, HTTPException, Query
 from redis import Redis
 
 from . import config
-from .router import get_router
+from .router import failover_retry, get_router
 
 router = APIRouter()
 r = get_router()
@@ -77,6 +77,7 @@ def _nodes_for_value(table: str, value: str) -> list[str]:
 # ---------- users ----------
 
 @router.get("/users")
+@failover_retry
 def query_users(region: str | None = None, dept: str | None = None,
                 limit: int = Query(20, le=1000)):
     flt: dict = {}
@@ -130,6 +131,7 @@ def update_user(uid: str, body: dict):
 # ---------- articles ----------
 
 @router.get("/articles")
+@failover_retry
 def query_articles(category: str | None = None, language: str | None = None,
                    limit: int = Query(20, le=1000)):
     flt: dict = {}
@@ -150,11 +152,13 @@ def _fetch_article(aid: str) -> dict:
 
 
 @router.get("/articles/{aid}")
+@failover_retry
 def get_article(aid: str):
     return cached_call(f"article:{aid}", 300, lambda: _fetch_article(aid))
 
 
 @router.get("/articles/{aid}/text")
+@failover_retry
 def get_article_text(aid: str):
     for n in r.scan_nodes("article"):
         doc = r.db(n)["article"].find_one({"aid": aid}, {"_id": 0, "hdfsDir": 1, "text": 1})
@@ -191,6 +195,7 @@ def insert_article(body: dict):
 # ---------- reads ----------
 
 @router.get("/reads")
+@failover_retry
 def query_reads(uid: str | None = None, aid: str | None = None,
                 limit: int = Query(50, le=2000)):
     if uid:
@@ -243,6 +248,7 @@ def insert_read(body: dict):
 # ---------- 分布式 join：User ⋈ Read ⋈ Article ----------
 
 @router.get("/userreads/{uid}")
+@failover_retry
 def user_reads(uid: str, limit: int = Query(20, le=200)):
     return cached_call(f"userreads:{uid}:{limit}", 120,
                        lambda: _user_reads_join(uid, limit))
@@ -282,6 +288,7 @@ def _user_reads_join(uid: str, limit: int) -> dict:
 # ---------- M4：Be-Read / Popular-Rank ----------
 
 @router.post("/admin/populate-beread")
+@failover_retry
 def admin_populate_beread():
     """聚合 Read 填充 Be-Read（作业要求 4）。幂等，重跑清空重建。"""
     from .pipeline import populate_beread
@@ -289,6 +296,7 @@ def admin_populate_beread():
 
 
 @router.post("/admin/compute-ranks")
+@failover_retry
 def admin_compute_ranks():
     """计算日/周/月 Top-5 热门榜。幂等，重跑清空重建。"""
     from .pipeline import compute_ranks
@@ -304,6 +312,7 @@ def popular(granularity: str, period: str | None = None):
                        lambda: _popular_impl(granularity, period))
 
 
+@failover_retry
 def _popular_impl(granularity: str, period: str | None) -> dict:
     from .pipeline import _nodes_for_gran
     nodes = _nodes_for_gran(r, granularity)
@@ -350,6 +359,7 @@ def _popular_impl(granularity: str, period: str | None) -> dict:
 # ---------- 统计（KPI 瓦片 / 监控预览）----------
 
 @router.get("/stats")
+@failover_retry
 def stats():
     """各节点各集合的文档量与数据位置（作业要求 6 的数据面）。"""
     out = {"nodes": [], "totals": {}}

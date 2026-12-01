@@ -77,7 +77,10 @@
       "Bash(curl -s \"http://127.0.0.1:8000/articles/1/text\")",
       "Bash(D:/anaconda3/python.exe -c \"import json,sys; d=json.load\\(sys.stdin\\); print\\('file:',d['filename'],'| 前120字:',d['text'][:120].replace\\(chr\\(10\\),' '\\)\\)\")",
       "Bash(curl -s -X POST http://127.0.0.1:8000/articles -H \"Content-Type: application/json\" -d \"{\\\\\"category\\\\\":\\\\\"science\\\\\",\\\\\"title\\\\\":\\\\\"test-science-article\\\\\",\\\\\"language\\\\\":\\\\\"en\\\\\"}\")",
-      "Bash(curl -s -X POST http://127.0.0.1:8000/articles -H \"Content-Type: application/json\" -d \"{\\\\\"category\\\\\":\\\\\"technology\\\\\",\\\\\"title\\\\\":\\\\\"test-tech-article\\\\\"}\")"
+      "Bash(curl -s -X POST http://127.0.0.1:8000/articles -H \"Content-Type: application/json\" -d \"{\\\\\"category\\\\\":\\\\\"technology\\\\\",\\\\\"title\\\\\":\\\\\"test-tech-article\\\\\"}\")",
+      "Bash(D:/anaconda3/python.exe -)",
+      "Bash(D:/anaconda3/python.exe -c \"import socket; print\\('localhost ->', socket.getaddrinfo\\('localhost', 80\\)[0][4]\\); print\\('127.0.0.1 ->', socket.getaddrinfo\\('127.0.0.1', 80\\)[0][4]\\)\")",
+      "Bash(timeout 12 D:/anaconda3/python.exe -m uvicorn ddb.main:app --host 127.0.0.1 --port 8000)"
     ],
     "additionalDirectories": [
       "c:\\Users\\yuanl"
