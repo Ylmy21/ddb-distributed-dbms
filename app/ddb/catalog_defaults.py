@@ -52,3 +52,16 @@ DEFAULT_FRAGMENTS = {
         {"filter": {"temporalGranularity": "monthly"}, "nodes": ["mongo2a"]},
     ],
 }
+
+# O-b 扩容：可加入的新节点档案（add_node 注册进 catalog 用）
+NEW_NODE_PROFILES = {
+    "mongo3a": {
+        "label": "DBMS3",
+        "uri": "mongodb://mongo3a:27017/?directConnection=true",
+        "uri_host": "mongodb://127.0.0.1:27021/?directConnection=true",
+        "uri_candidates": ["mongodb://mongo3a:27017/?directConnection=true"],
+        "uri_host_candidates": ["mongodb://127.0.0.1:27021/?directConnection=true"],
+        "replset": None,
+        "role": "active",
+    },
+}

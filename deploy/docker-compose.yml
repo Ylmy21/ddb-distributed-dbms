@@ -74,6 +74,16 @@ services:
     networks: [ddb-net]
     restart: unless-stopped
 
+  # ============ DBMS3：扩容节点（O-b，默认随栈启动，未分片前不承载任何片段）============
+  mongo3a:
+    image: mongo:7
+    container_name: mongo3a
+    command: ["mongod", "--bind_ip_all"]
+    networks: [ddb-net]
+    ports:
+      - "127.0.0.1:27021:27017"
+    restart: unless-stopped
+
   # 一次性：初始化两个副本集（已初始化则跳过）
   mongo-init:
     image: mongo:7

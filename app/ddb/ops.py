@@ -126,16 +126,66 @@ def drop_node(r: Router, node: str, target: str | None = None) -> dict:
 
 
 def restore_catalog(r: Router) -> dict:
-    """恢复默认分片目录（演示后复位），随后应调 rebalance 清理错位数据。"""
+    """恢复默认分片目录 + 数据回迁（rehome）+ 清理错位（rebalance）。
+
+    顺序至关重要：
+      1) 先重写 fragments（目标成员就位）
+      2) rehome 回迁数据 —— 此时扩容节点仍在注册表里，可作为数据源
+      3) 再重写 nodes 注册表（扩容节点退出数据面）
+      4) rebalance 清理错位
+    （若第 2 步在第 3 步之后，扩容节点已不在注册表 -> 找不到持有者 -> 数据悬空丢失）"""
     from .catalog_defaults import DEFAULT_NODES, DEFAULT_FRAGMENTS
-    r.meta["nodes"].delete_many({})
-    r.meta["nodes"].insert_many([{"_id": k, **v} for k, v in DEFAULT_NODES.items()])
     r.meta["fragments"].delete_many({})
     r.meta["fragments"].insert_many(
         [{"_id": f"{t}:{i}", "table": t, **f}
          for t, frags in DEFAULT_FRAGMENTS.items() for i, f in enumerate(frags)])
     r.invalidate_all()
-    return {"restored": True}
+    recovered = rehome(r)
+
+    r.meta["nodes"].delete_many({})
+    r.meta["nodes"].insert_many([{"_id": k, **v} for k, v in DEFAULT_NODES.items()])
+    r.invalidate_all()
+    cleaned = rebalance(r)
+    return {"restored": True, "recovered": recovered, "cleaned": cleaned.get("removed")}
+
+
+def _active_nodes(r: Router) -> list[str]:
+    return [d["_id"] for d in r.meta["nodes"].find({"role": "active"})]
+
+
+def _frag_flt(r: Router, table: str, frag: dict) -> dict | None:
+    flt = fragment_filter(r, table, frag)
+    if table == "beread" and frag.get("filter", {}).get("category"):
+        flt = {"aid": {"$in": _aids_of_category(r, frag["filter"]["category"])}}
+    return flt
+
+
+def rehome(r: Router) -> dict:
+    """确保每个片段的每个成员节点都持有该片段数据：从任一持有者拷贝到缺失成员。
+
+    在 restore 之后、rebalance 之前调用（rebalance 只删不补）。
+    表按依赖顺序处理：read 的过滤靠 user、beread 的过滤靠 article，
+    先回迁被依赖的表，aid/uid 集合才算得出来。"""
+    TOPO = ["user", "article", "read", "beread", "popular_rank"]
+    copied: dict = {}
+    for table in [t for t in TOPO if t in {f["table"] for f in r.fragments}]:
+        for frag in [f for f in r.fragments if f["table"] == table]:
+            flt = _frag_flt(r, table, frag)
+            if flt is None:
+                continue
+            holders = [n for n in _active_nodes(r)
+                       if r.db(n)[table].count_documents(flt) > 0]
+            if not holders:
+                continue                      # 全网都没有该片段数据（本身为空）
+            for member in frag["nodes"]:
+                if r.db(member)[table].count_documents(flt) > 0:
+                    continue
+                c = _copy(r, table, holders[0], member, flt)
+                if c:
+                    value = (list(frag["filter"].values())[0] if frag.get("filter")
+                             else frag.get("by_user_region"))
+                    copied[f"{table}:{value}->{member}"] = c
+    return copied
 
 
 def rebalance(r: Router) -> dict:
@@ -155,3 +205,52 @@ def rebalance(r: Router) -> dict:
                 if n:
                     removed[f"{table}@{node}"] = removed.get(f"{table}@{node}", 0) + n
     return {"removed": removed, "secs": round(time.time() - t0, 1)}
+
+
+def add_node(r: Router, node: str, takes: list[tuple[str, str]]) -> dict:
+    """O-b 扩容：新 DBMS 加入集群并接管指定片段。
+
+    takes: [(table, 分片值), ...]，如 [("article","technology"), ("beread","technology")]
+    流程：注册节点 -> 拷贝片段数据到新节点 -> 目录更新 -> rebalance 清旧副本。
+    """
+    from .catalog_defaults import NEW_NODE_PROFILES
+    t0 = time.time()
+    profile = NEW_NODE_PROFILES.get(node)
+    if not profile:
+        raise ValueError(f"未知节点档案: {node}（在 catalog_defaults.NEW_NODE_PROFILES 里登记）")
+
+    # 1) 新节点可达性检查（不可达则不注册）
+    cli = r._pick_primary(profile["uri_host_candidates"])
+    if cli is None:
+        raise ValueError(f"新节点 {node} 不可达：请先 docker compose up -d {node}")
+    cli.close()
+
+    # 2) 注册进 catalog
+    r.meta["nodes"].update_one({"_id": node}, {"$set": dict(profile)}, upsert=True)
+    r.invalidate_all()
+
+    # 3) 拷贝片段数据 + 改目录
+    moved: dict = {}
+    updated: list[dict] = []
+    for frag in r.fragments:
+        f = dict(frag)
+        value = (list(f["filter"].values())[0] if f.get("filter") else f.get("by_user_region"))
+        if (f["table"], value) in takes:
+            flt = fragment_filter(r, f["table"], f)
+            if f["table"] == "beread" and f.get("filter", {}).get("category"):
+                flt = {"aid": {"$in": _aids_of_category(r, f["filter"]["category"])}}
+            n = 0
+            for src in f["nodes"]:
+                n += _copy(r, f["table"], src, node, flt)
+            moved[f"{f['table']}:{value}"] = n
+            f["nodes"] = [node]
+        updated.append(f)
+
+    r.meta["fragments"].delete_many({})
+    r.meta["fragments"].insert_many([{k: v for k, v in f.items() if k != "_id"} for f in updated])
+    r.invalidate_all()
+
+    # 4) rebalance 清掉旧节点上的副本（目录已指向新节点）
+    rb = rebalance(r)
+    return {"added": node, "took": [f"{t}:{v}" for t, v in takes], "moved": moved,
+            "cleaned": rb.get("removed"), "secs": round(time.time() - t0, 1)}

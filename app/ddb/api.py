@@ -331,6 +331,26 @@ def admin_rebalance():
     return rebalance(r)
 
 
+# ---------- O-b：扩容 ----------
+
+@router.post("/admin/add-node")
+@failover_retry
+def admin_add_node(node: str, take: list[str] = Query(...)):
+    """新 DBMS 加入并接管指定片段。take 格式: table:value，可多个，
+    如 /admin/add-node?node=mongo3a&take=article:technology&take=beread:technology"""
+    from .ops import add_node
+    takes = []
+    for t in take:
+        table, _, value = t.partition(":")
+        if not value:
+            raise HTTPException(400, f"take 格式应为 table:value，收到 {t}")
+        takes.append((table, value))
+    try:
+        return add_node(r, node, takes)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
+
 @router.get("/popular/{granularity}")
 def popular(granularity: str, period: str | None = None):
     """Top-5 热门文章 + 详情（作业要求 5：Be-Read ⋈ Article，含正文/图/视频位置）。"""
