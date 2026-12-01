@@ -18,17 +18,20 @@ import sys
 from pymongo import MongoClient
 
 # ---- 节点注册表 ----
-# uri 为容器网络内部地址（loader/router 都跑在网络内）
+# uri      容器网络内部地址（loader 在网络内用它）
+# uri_host 宿主机视角地址（app 在宿主机上用它，端口为 compose 发布的 127.0.0.1 端口）
 NODES = {
     "mongo1a": {
         "label": "DBMS1",
         "uri": "mongodb://mongo1a:27017/?directConnection=true",
+        "uri_host": "mongodb://127.0.0.1:27017/?directConnection=true",
         "replset": "rs0",
         "role": "active",
     },
     "mongo2a": {
         "label": "DBMS2",
         "uri": "mongodb://mongo2a:27017/?directConnection=true",
+        "uri_host": "mongodb://127.0.0.1:27018/?directConnection=true",
         "replset": "rs1",
         "role": "active",
     },

@@ -17,21 +17,27 @@ class Router:
     def __init__(self) -> None:
         self.meta = MongoClient(config.MONGO1_URI)[config.META_DB]
         self._nodes: dict[str, MongoClient] = {}
+        self._frags: list[dict] = []
+        self._frags_ts: float = 0.0
 
-    # ---- catalog ----
+    # ---- catalog（10s 缓存：O-c 摘除/扩容改 catalog 后秒级生效）----
     @property
     def fragments(self) -> list[dict]:
-        return list(self.meta["fragments"].find({}, {"_id": 0}))
+        import time
+        if time.time() - self._frags_ts > 10:
+            self._frags = list(self.meta["fragments"].find({}, {"_id": 0}))
+            self._frags_ts = time.time()
+        return self._frags
 
     def node_info(self, node_id: str) -> dict:
         return self.meta["nodes"].find_one({"_id": node_id})
 
     def client(self, node_id: str) -> MongoClient:
-        """节点的 Mongo 连接（宿主机 URI，端口由 catalog 决定）。"""
+        """节点的 Mongo 连接（宿主机 URI，来自 catalog 的 uri_host）。"""
         if node_id not in self._nodes:
             info = self.node_info(node_id)
-            uri = info["uri_host"] if "uri_host" in info else config.MONGO1_URI
-            self._nodes[node_id] = MongoClient(uri, serverSelectionTimeoutMS=3000)
+            self._nodes[node_id] = MongoClient(
+                info.get("uri_host", config.MONGO1_URI), serverSelectionTimeoutMS=3000)
         return self._nodes[node_id]
 
     # ---- 路由决策 ----

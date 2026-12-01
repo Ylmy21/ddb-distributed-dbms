@@ -25,6 +25,7 @@ GENERATOR_DIR = r"D:\dbms\generator"
 
 # ---- 表名 ----
 DB_NAME = "ddb"
+META_DB = "ddb_meta"   # 分配目录所在库（在 DBMS1 上）
 COLL_USER = "user"
 COLL_ARTICLE = "article"
 COLL_READ = "read"

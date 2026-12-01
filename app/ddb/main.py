@@ -9,8 +9,10 @@ from pymongo import MongoClient
 from redis import Redis
 
 from . import config
+from .api import router as api_router
 
-app = FastAPI(title="DDB Data Center", version="0.1.0")
+app = FastAPI(title="DDB Data Center", version="0.2.0")
+app.include_router(api_router)
 
 _mongo1 = MongoClient(config.MONGO1_URI, serverSelectionTimeoutMS=1500)
 _mongo2 = MongoClient(config.MONGO2_URI, serverSelectionTimeoutMS=1500)

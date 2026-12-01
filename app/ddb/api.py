@@ -1,0 +1,279 @@
+"""REST API：分片查询 / 分布式 join / 路由写入 / Redis 缓存。
+
+对应作业要求：
+  3) 查询 users/articles/users' read tables（带/不带条件，含 User⋈Read⋈Article join）
+  2) 高效执行 insert/update/queries
+
+路由原则：带分片键的查询只打目标节点；不带键 fan-out 全部节点再合并去重
+（science 文章在两节点都有副本，fan-out 结果必须按 _id 去重）。
+"""
+
+from __future__ import annotations
+
+import json
+import uuid
+
+import requests
+from fastapi import APIRouter, HTTPException, Query
+from redis import Redis
+
+from . import config
+from .router import get_router
+
+router = APIRouter()
+r = get_router()
+cache = Redis.from_url(config.REDIS_URL, socket_timeout=1.5, decode_responses=True)
+
+
+# ---------- 工具 ----------
+
+def cached_call(key: str, ttl: int, fn):
+    """cache-aside：命中返回 {data, cache:hit}；未命中执行 fn 并回填。
+    fn 抛异常（如 404）则直接向上抛、不缓存。Redis 故障不影响正确性。"""
+    try:
+        hit = cache.get(key)
+        if hit is not None:
+            return {"data": json.loads(hit), "cache": "hit"}
+    except Exception:  # noqa: BLE001
+        pass
+    data = fn()
+    try:
+        cache.setex(key, ttl, json.dumps(data, ensure_ascii=False, default=str))
+    except Exception:  # noqa: BLE001
+        pass
+    return {"data": data, "cache": "miss"}
+
+
+def _fanout(table: str, flt: dict, limit: int, sort_by_ts: bool = True) -> list[dict]:
+    """多节点并行查询 + 按 _id 去重合并（副本场景）。"""
+    out: dict = {}
+    for node in r.scan_nodes(table):
+        cur = r.db(node)[table].find(flt).limit(limit)
+        for doc in cur:
+            doc.pop("_id", None)
+            out.setdefault(doc["id"], doc)  # 先到先得，副本内容一致
+    docs = list(out.values())
+    if sort_by_ts:
+        docs.sort(key=lambda d: int(d.get("timestamp", 0)), reverse=True)
+    return docs[:limit]
+
+
+def _nodes_for_value(table: str, value: str) -> list[str]:
+    """按分片键的值找目标节点（含别名归一化）。
+    fragment 的条件可能是 dict（filter）或 str（by_user_region），统一处理。"""
+    from .router import _norm
+    for f in r.fragments:
+        if f["table"] != table:
+            continue
+        cond = f.get("filter") or f.get("by_user_region")
+        if not cond:
+            continue
+        val = list(cond.values())[0] if isinstance(cond, dict) else cond
+        if _norm(val) == _norm(value):
+            return f["nodes"]
+    return []
+
+
+# ---------- users ----------
+
+@router.get("/users")
+def query_users(region: str | None = None, dept: str | None = None,
+                limit: int = Query(20, le=1000)):
+    flt: dict = {}
+    if region:
+        flt["region"] = region
+    if dept:
+        flt["dept"] = dept
+    if region:  # 带分片键：只打目标节点
+        nodes = _nodes_for_value("user", region)
+        docs = []
+        for n in nodes:
+            for doc in r.db(n)["user"].find(flt).limit(limit):
+                doc.pop("_id", None)
+                docs.append(doc)
+    else:       # 不带分片键：fan-out
+        docs = _fanout("user", flt, limit)
+    return {"count": len(docs), "nodes": r.scan_nodes("user"), "data": docs}
+
+
+@router.get("/users/{uid}")
+def get_user(uid: str):
+    for n in r.scan_nodes("user"):
+        doc = r.db(n)["user"].find_one({"uid": uid}, {"_id": 0})
+        if doc:
+            return {"node": n, "data": doc}
+    raise HTTPException(404, f"user {uid} not found")
+
+
+@router.post("/users", status_code=201)
+def insert_user(body: dict):
+    if body.get("region") not in ("Beijing", "Hong Kong"):
+        raise HTTPException(400, "region 必须是 Beijing 或 Hong Kong")
+    uid = body.get("uid") or str(uuid.uuid4())[:8]
+    doc = {**body, "id": body.get("id", f"u{uid}"), "uid": uid}
+    doc["_id"] = doc["id"]
+    nodes = r.route_insert("user", doc)      # User 无副本，单节点
+    for n in nodes:
+        r.db(n)["user"].insert_one(doc)
+    return {"inserted": 1, "uid": uid, "nodes": nodes}
+
+
+@router.put("/users/{uid}")
+def update_user(uid: str, body: dict):
+    for n in r.scan_nodes("user"):
+        res = r.db(n)["user"].update_one({"uid": uid}, {"$set": body})
+        if res.matched_count:
+            return {"updated": res.modified_count, "node": n}
+    raise HTTPException(404, f"user {uid} not found")
+
+
+# ---------- articles ----------
+
+@router.get("/articles")
+def query_articles(category: str | None = None, language: str | None = None,
+                   limit: int = Query(20, le=1000)):
+    flt: dict = {}
+    if category:
+        flt["category"] = category
+    if language:
+        flt["language"] = language
+    docs = _fanout("article", flt, limit)    # 副本去重在 _fanout 内处理
+    return {"count": len(docs), "nodes": r.scan_nodes("article"), "data": docs}
+
+
+def _fetch_article(aid: str) -> dict:
+    for n in r.scan_nodes("article"):
+        doc = r.db(n)["article"].find_one({"aid": aid}, {"_id": 0})
+        if doc:
+            return doc
+    raise HTTPException(404, f"article {aid} not found")
+
+
+@router.get("/articles/{aid}")
+def get_article(aid: str):
+    return cached_call(f"article:{aid}", 300, lambda: _fetch_article(aid))
+
+
+@router.get("/articles/{aid}/text")
+def get_article_text(aid: str):
+    for n in r.scan_nodes("article"):
+        doc = r.db(n)["article"].find_one({"aid": aid}, {"_id": 0, "hdfsDir": 1, "text": 1})
+        if doc:
+            url = f"{config.WEBHDFS_URL}{doc['hdfsDir']}/{doc['text']}?op=OPEN&user.name=root"
+            # WebHDFS OPEN 会 307 到 datanode:50075（容器名，宿主机解析不了）
+            # -> 手动跟随并把主机名改写为 127.0.0.1（该端口已发布在环回上）
+            resp = requests.get(url, allow_redirects=False, timeout=30)
+            if resp.status_code in (301, 302, 307):
+                from urllib.parse import urlsplit, urlunsplit
+                parts = urlsplit(resp.headers["Location"])
+                resp = requests.get(urlunsplit((parts.scheme, "127.0.0.1:50075",
+                                                parts.path, parts.query, "")), timeout=60)
+            if resp.status_code != 200:
+                raise HTTPException(502, f"HDFS 读取失败: {resp.status_code}")
+            return {"aid": aid, "filename": doc["text"], "text": resp.text}
+
+
+@router.post("/articles", status_code=201)
+def insert_article(body: dict):
+    if body.get("category") not in ("science", "technology"):
+        raise HTTPException(400, "category 必须是 science 或 technology")
+    aid = body.get("aid") or str(uuid.uuid4())[:8]
+    doc = {**body, "id": body.get("id", f"a{aid}"), "aid": aid,
+           "timestamp": body.get("timestamp", "0")}
+    doc["_id"] = doc["id"]
+    nodes = r.route_insert("article", doc)   # science -> 双节点副本
+    for n in nodes:
+        r.db(n)["article"].insert_one(doc)
+    return {"inserted": 1, "aid": aid, "nodes": nodes,
+            "replica": len(nodes) > 1}
+
+
+# ---------- reads ----------
+
+@router.get("/reads")
+def query_reads(uid: str | None = None, aid: str | None = None,
+                limit: int = Query(50, le=2000)):
+    if uid:
+        # 分片键路由：uid -> user 所在 region -> read 所在节点（与 User 同置，免 fan-out）
+        user = None
+        for n in r.scan_nodes("user"):
+            user = r.db(n)["user"].find_one({"uid": uid})
+            if user:
+                break
+        if not user:
+            raise HTTPException(404, f"user {uid} not found")
+        nodes = _nodes_for_value("read", user["region"])
+        flt = {"uid": uid}
+    elif aid:
+        nodes = r.scan_nodes("read")
+        flt = {"aid": aid}
+    else:
+        nodes = r.scan_nodes("read")
+        flt = {}
+    docs = []
+    for n in nodes:
+        for doc in r.db(n)["read"].find(flt).sort("timestamp", -1).limit(limit):
+            doc.pop("_id", None)
+            docs.append(doc)
+    docs.sort(key=lambda d: int(d.get("timestamp", 0)), reverse=True)
+    return {"count": len(docs), "nodes": nodes, "data": docs[:limit]}
+
+
+@router.post("/reads", status_code=201)
+def insert_read(body: dict):
+    uid, aid = body.get("uid"), body.get("aid")
+    if not uid or not aid:
+        raise HTTPException(400, "uid/aid 必填")
+    user = None
+    for n in r.scan_nodes("user"):
+        user = r.db(n)["user"].find_one({"uid": uid})
+        if user:
+            break
+    if not user:
+        raise HTTPException(404, f"user {uid} not found")
+    doc = {"id": body.get("id", f"r{uuid.uuid4().hex[:10]}"),
+           "timestamp": body.get("timestamp", "0"), **body}
+    doc["_id"] = doc["id"]
+    nodes = _nodes_for_value("read", user["region"])   # 与 User 同片
+    for n in nodes:
+        r.db(n)["read"].insert_one(doc)
+    return {"inserted": 1, "nodes": nodes, "region": user["region"]}
+
+
+# ---------- 分布式 join：User ⋈ Read ⋈ Article ----------
+
+@router.get("/userreads/{uid}")
+def user_reads(uid: str, limit: int = Query(20, le=200)):
+    return cached_call(f"userreads:{uid}:{limit}", 120,
+                       lambda: _user_reads_join(uid, limit))
+
+
+def _user_reads_join(uid: str, limit: int) -> dict:
+    # Step1: 定位 User（也就定位了 Read：两者同片，join 前两步是节点本地操作）
+    user, unode = None, None
+    for n in r.scan_nodes("user"):
+        user = r.db(n)["user"].find_one({"uid": uid}, {"_id": 0})
+        if user:
+            unode = n
+            break
+    if not user:
+        raise HTTPException(404, f"user {uid} not found")
+
+    # Step2: 该用户阅读记录（与 User 同节点，本地查询）
+    reads = list(r.db(unode)["read"].find({"uid": uid}, {"_id": 0})
+                 .sort("timestamp", -1).limit(limit))
+
+    # Step3: 批量取 Article（文章按 category 分片，可能跨节点 -> fan-out $in 查询）
+    aids = list({x["aid"] for x in reads})
+    articles: dict = {}
+    if aids:
+        for n in r.scan_nodes("article"):
+            for doc in r.db(n)["article"].find({"aid": {"$in": aids}},
+                                               {"_id": 0, "aid": 1, "title": 1,
+                                                "category": 1, "language": 1, "timestamp": 1}):
+                articles.setdefault(doc["aid"], doc)
+
+    # Step4: 拼装 join 结果
+    joined = [{**x, "article": articles.get(x["aid"])} for x in reads]
+    return {"user": user, "join_node_local": unode,
+            "read_count": len(joined), "reads": joined}
