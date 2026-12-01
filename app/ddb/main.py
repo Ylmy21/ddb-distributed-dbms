@@ -1,18 +1,29 @@
-"""FastAPI 入口（M1 骨架版）。
+"""FastAPI 入口。
 
-当前只有 /health：验证两个 DBMS 副本集与 Redis 是否可达。
-M2/M3 在此基础上加路由器、查询 API、监控面板。
+/health 健康检查；/api/* 查询与计算管道；/ 控制台静态页。
 """
 
+import os
+
 from fastapi import FastAPI
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 from pymongo import MongoClient
 from redis import Redis
 
 from . import config
 from .api import router as api_router
 
-app = FastAPI(title="DDB Data Center", version="0.2.0")
+app = FastAPI(title="DDB Data Center", version="0.3.0")
 app.include_router(api_router)
+
+_static = os.path.join(os.path.dirname(__file__), "static")
+app.mount("/static", StaticFiles(directory=_static), name="static")
+
+
+@app.get("/", include_in_schema=False)
+def index():
+    return FileResponse(os.path.join(_static, "index.html"))
 
 _mongo1 = MongoClient(config.MONGO1_URI, serverSelectionTimeoutMS=1500)
 _mongo2 = MongoClient(config.MONGO2_URI, serverSelectionTimeoutMS=1500)

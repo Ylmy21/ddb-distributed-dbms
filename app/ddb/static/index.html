@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DDB 数据中心控制台</title>
+<style>
+  :root{
+    color-scheme: light;
+    --page:#f9f9f9; --surface:#ffffff;
+    --ink:#191919; --ink-2:#666666;
+    --hairline:rgba(11,11,11,.10); --grid:#e7e7e7; --baseline:#c2c2c2;
+    --blue:#257de0; --blue-100:#cce3fd; --good:#0aac23; --critical:#dc3c3d;
+    --radius:10px;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--page);color:var(--ink);
+       font:14px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+  .wrap{max-width:1080px;margin:0 auto;padding:20px 16px 60px}
+
+  header{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;margin-bottom:14px}
+  h1{font-size:20px;margin:0}
+  .sub{color:var(--ink-2);font-size:13px}
+  .chips{margin-left:auto;display:flex;gap:8px}
+  .chip{display:inline-flex;align-items:center;gap:6px;background:var(--surface);
+        border:1px solid var(--hairline);border-radius:999px;padding:3px 10px;font-size:12px;color:var(--ink-2)}
+  .dot{width:8px;height:8px;border-radius:50%;background:var(--baseline)}
+  .dot.up{background:var(--good)} .dot.down{background:var(--critical)}
+
+  .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:16px}
+  .tile{background:var(--surface);border:1px solid var(--hairline);border-radius:var(--radius);padding:12px 14px}
+  .tile .v{font-size:28px;font-weight:650;letter-spacing:-.01em}
+  .tile .l{color:var(--ink-2);font-size:12px;margin-top:2px}
+
+  .tabs{display:flex;gap:4px;margin-bottom:14px;border-bottom:1px solid var(--grid)}
+  .tab{appearance:none;border:0;background:none;padding:8px 14px;font:inherit;font-weight:600;
+       color:var(--ink-2);cursor:pointer;border-bottom:2px solid transparent;margin-bottom:-1px}
+  .tab.on{color:var(--blue);border-bottom-color:var(--blue)}
+  .pane{display:none}.pane.on{display:block}
+
+  .card{background:var(--surface);border:1px solid var(--hairline);border-radius:var(--radius);
+        padding:16px;margin-bottom:14px}
+  .card h2{font-size:15px;margin:0 0 10px}
+  .row{display:flex;gap:8px;flex-wrap:wrap;align-items:end}
+  label{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--ink-2)}
+  input,select{font:inherit;padding:6px 9px;border:1px solid var(--baseline);border-radius:7px;
+               background:var(--surface);color:var(--ink);min-width:110px}
+  button{font:inherit;font-weight:600;padding:7px 16px;border:0;border-radius:7px;cursor:pointer;
+         background:var(--blue);color:#fff}
+  button.ghost{background:var(--surface);color:var(--blue);border:1px solid var(--blue)}
+  button:disabled{opacity:.5;cursor:default}
+
+  table{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}
+  th{color:var(--ink-2);font-weight:600;text-align:left;border-bottom:1px solid var(--baseline);
+     padding:6px 8px;white-space:nowrap}
+  td{border-bottom:1px solid var(--grid);padding:6px 8px;vertical-align:top}
+  tr:hover td{background:rgba(37,125,224,.05)}
+  .scroll{overflow:auto;max-height:430px}
+  .empty{color:var(--ink-2);padding:18px;text-align:center}
+
+  /* 排行条形图：细条 + 4px 圆角数据端 + 末端直接标注 */
+  .bars{display:flex;flex-direction:column;gap:9px;margin:4px 0 6px}
+  .bar-row{display:grid;grid-template-columns:26px minmax(90px,150px) 1fr 64px;gap:10px;align-items:center}
+  .bar-row .rk{color:var(--ink-2);font-variant-numeric:tabular-nums;text-align:right}
+  .bar-row .tt{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--ink)}
+  .bar-track{height:18px;display:flex;align-items:center}
+  .bar{height:18px;border-radius:0 4px 4px 0;background:var(--blue);min-width:2px;
+       transition:width .5s cubic-bezier(.2,.8,.2,1)}
+  .bar-row .vl{color:var(--ink-2);font-variant-numeric:tabular-nums;text-align:right}
+  .bar-row:hover .bar{background:#1b64be}
+
+  .badge{display:inline-block;font-size:11px;padding:1px 7px;border-radius:999px;
+         border:1px solid var(--hairline);color:var(--ink-2)}
+  .badge.sci{color:#1757ac;border-color:#9dc8f7;background:#cce3fd}
+  .badge.tech{color:#7a4a10;border-color:#f2c98f;background:#fde8cd}
+  .detail-toggle{color:var(--blue);cursor:pointer;font-size:12px;user-select:none}
+  .article-text{display:none;margin-top:8px;padding:10px 12px;background:var(--page);
+                border:1px solid var(--grid);border-radius:8px;white-space:pre-wrap;
+                font-size:12.5px;color:var(--ink);max-height:260px;overflow:auto}
+  .article-text.open{display:block}
+  .meta{color:var(--ink-2);font-size:12px}
+  .ok-note{color:var(--good);font-weight:600}
+  .hint{font-size:12px;color:var(--ink-2);margin-top:8px}
+  code{background:var(--page);border:1px solid var(--grid);border-radius:5px;padding:1px 5px;font-size:12px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>DDB 数据中心控制台</h1>
+    <span class="sub">分布式数据库课程实验 · 2 DBMS · 应用层分片路由</span>
+    <div class="chips" id="chips"></div>
+  </header>
+
+  <div class="kpis" id="kpis"></div>
+
+  <div class="tabs">
+    <button class="tab on" data-pane="console">查询控制台</button>
+    <button class="tab" data-pane="popular">热门榜</button>
+  </div>
+
+  <!-- ================= 查询控制台 ================= -->
+  <section class="pane on" id="pane-console">
+    <div class="card">
+      <h2>用户查询 <span class="meta">（region 定向路由 / 无条件 fan-out）</span></h2>
+      <div class="row">
+        <label>region <select id="u-region"><option value="">全部(fan-out)</option><option>Beijing</option><option>Hong Kong</option></select></label>
+        <label>dept <input id="u-dept" placeholder="如 dept3"></label>
+        <label>limit <input id="u-limit" type="number" value="10" min="1" max="1000"></label>
+        <button onclick="qUsers()">查询</button>
+      </div>
+      <div id="u-out" class="scroll"></div>
+    </div>
+
+    <div class="card">
+      <h2>文章查询 <span class="meta">（science 双副本，结果按 id 去重）</span></h2>
+      <div class="row">
+        <label>category <select id="a-cat"><option value="">全部</option><option>science</option><option>technology</option></select></label>
+        <label>language <select id="a-lang"><option value="">全部</option><option>en</option><option>zh</option></select></label>
+        <label>limit <input id="a-limit" type="number" value="10" min="1" max="1000"></label>
+        <button onclick="qArticles()">查询</button>
+      </div>
+      <div id="a-out" class="scroll"></div>
+    </div>
+
+    <div class="card">
+      <h2>阅读记录 <span class="meta">（uid 按 region 路由到用户所在节点）</span></h2>
+      <div class="row">
+        <label>uid <input id="r-uid" placeholder="如 5" value="5"></label>
+        <label>aid <input id="r-aid" placeholder="可选"></label>
+        <label>limit <input id="r-limit" type="number" value="10" min="1"></label>
+        <button onclick="qReads()">查询</button>
+      </div>
+      <div id="r-out" class="scroll"></div>
+    </div>
+
+    <div class="card">
+      <h2>用户阅读全记录（User ⋈ Read ⋈ Article 分布式 join）</h2>
+      <div class="row">
+        <label>uid <input id="j-uid" value="5"></label>
+        <label>limit <input id="j-limit" type="number" value="10" min="1" max="200"></label>
+        <button onclick="qJoin()">执行 join</button>
+      </div>
+      <div id="j-out"></div>
+    </div>
+  </section>
+
+  <!-- ================= 热门榜 ================= -->
+  <section class="pane" id="pane-popular">
+    <div class="card">
+      <h2>Top-5 热门文章 <span class="meta">（Popular-Rank ⋈ Article，Be-Read 统计）</span></h2>
+      <div class="row" style="margin-bottom:12px">
+        <label>粒度
+          <select id="p-gran"><option value="daily">daily</option><option value="weekly">weekly</option><option value="monthly">monthly</option></select>
+        </label>
+        <label>期次 <select id="p-period"></select></label>
+        <button onclick="loadPopular()">查询</button>
+        <span class="meta" id="p-note"></span>
+      </div>
+      <div class="bars" id="p-bars"></div>
+      <div id="p-table"></div>
+      <div class="hint">榜单数据来自 <code>POST /admin/compute-ranks</code> 计算管道；缓存 60s。点行尾"正文"从 HDFS 读取文章原文。</div>
+    </div>
+  </section>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+
+async function jget(url){ const r = await fetch(url); if(!r.ok) throw new Error((await r.json()).detail || r.status); return r.json(); }
+
+/* ---------- header 状态 + KPI ---------- */
+async function refreshStats(){
+  try{
+    const h = await jget("/health");
+    $("chips").innerHTML =
+      chip("DBMS1", h.mongo1?.ok) + chip("DBMS2", h.mongo2?.ok) + chip("Redis", h.redis);
+    const s = await jget("/stats");
+    $("kpis").innerHTML = [
+      ["用户", s.totals.user ?? 0], ["文章", s.totals.article ?? 0],
+      ["阅读记录", fmt(s.totals.read ?? 0)], ["Be-Read", s.totals.beread ?? 0],
+      ["榜单期数", s.totals.popular_rank ?? 0],
+    ].map(([l,v]) => `<div class="tile"><div class="v">${fmt(v)}</div><div class="l">${l}</div></div>`).join("");
+  }catch(e){ $("chips").innerHTML = chip("API", false); }
+}
+const chip = (name, up) => `<span class="chip"><span class="dot ${up?"up":"down"}"></span>${name}</span>`;
+const fmt = n => n>=10000 ? (n/10000).toFixed(n>=100000?0:1)+"万" : n.toLocaleString();
+
+/* ---------- 通用表格渲染 ---------- */
+function renderTable(el, rows, cols){
+  if(!rows?.length){ el.innerHTML = `<div class="empty">无结果</div>`; return; }
+  cols = cols || Object.keys(rows[0]).filter(k => typeof rows[0][k] !== "object");
+  el.innerHTML = `<table><thead><tr>${cols.map(c=>`<th>${esc(c)}</th>`).join("")}</tr></thead><tbody>${
+    rows.map(r=>`<tr>${cols.map(c=>`<td>${esc(typeof r[c]==="object"?JSON.stringify(r[c]):r[c])}</td>`).join("")}</tr>`).join("")
+  }</tbody></table>`;
+}
+
+/* ---------- 查询控制台 ---------- */
+async function qUsers(){
+  const p = new URLSearchParams({limit:$("u-limit").value});
+  if($("u-region").value) p.set("region",$("u-region").value);
+  if($("u-dept").value) p.set("dept",$("u-dept").value);
+  const d = await jget("/users?"+p);
+  renderTable($("u-out"), d.data, ["uid","name","gender","region","dept","grade","language","preferTags"]);
+}
+async function qArticles(){
+  const p = new URLSearchParams({limit:$("a-limit").value});
+  if($("a-cat").value) p.set("category",$("a-cat").value);
+  if($("a-lang").value) p.set("language",$("a-lang").value);
+  const d = await jget("/articles?"+p);
+  renderTable($("a-out"), d.data, ["aid","title","category","language","articleTags","authors"]);
+}
+async function qReads(){
+  const p = new URLSearchParams({limit:$("r-limit").value});
+  if($("r-uid").value) p.set("uid",$("r-uid").value);
+  if($("r-aid").value) p.set("aid",$("r-aid").value);
+  const d = await jget("/reads?"+p);
+  renderTable($("r-out"), d.data, ["uid","aid","readTimeLength","agreeOrNot","commentOrNot","shareOrNot","timestamp"]);
+}
+async function qJoin(){
+  const d = (await jget(`/userreads/${$("j-uid").value}?limit=${$("j-limit").value}`)).data;
+  const u = d.user;
+  $("j-out").innerHTML =
+    `<div class="meta" style="margin:6px 0 10px">${esc(u.name)} · ${esc(u.region)} · ${esc(u.dept)} —— Read 与 User 同片（${esc(d.join_node_local)} 本地聚合），Article 跨节点批量取回</div>` +
+    `<div class="scroll">` + tableJoin(d.reads) + `</div>`;
+}
+function tableJoin(reads){
+  if(!reads.length) return `<div class="empty">该用户无阅读记录</div>`;
+  return `<table><thead><tr><th>aid</th><th>文章标题</th><th>分类</th><th>语言</th><th>阅读时长</th><th>赞/评/转</th></tr></thead><tbody>${
+    reads.map(x=>{const a=x.article||{};return `<tr><td>${esc(x.aid)}</td><td>${esc(a.title)}</td><td>${catBadge(a.category)}</td><td>${esc(a.language)}</td><td>${esc(x.readTimeLength)}</td><td>${x.agreeOrNot}/${x.commentOrNot}/${x.shareOrNot}</td></tr>`}).join("")
+  }</tbody></table>`;
+}
+const catBadge = c => c==="science" ? `<span class="badge sci">science</span>` : `<span class="badge tech">technology</span>`;
+
+/* ---------- 热门榜 ---------- */
+async function loadPopular(){
+  const gran = $("p-gran").value;
+  const d = (await jget(`/popular/${gran}`)).data;
+  $("p-period").innerHTML = d.periods.map(p=>`<option ${p===d.period?"selected":""}>${p}</option>`).join("");
+  $("p-period").onchange = () => loadPopular();
+  $("p-note").textContent = `${gran} 榜 · 共 ${d.periods.length} 期`;
+
+  const mx = Math.max(...d.items.map(x=>x.readNum), 1);
+  $("p-bars").innerHTML = d.items.map(x=>`
+    <div class="bar-row">
+      <span class="rk">#${x.rank}</span><span class="tt" title="${esc(x.title)}">${esc(x.title)}</span>
+      <span class="bar-track"><span class="bar" style="width:${Math.round(100*x.readNum/mx)}%"></span></span>
+      <span class="vl">${fmt(x.readNum)} 阅读</span>
+    </div>`).join("");
+
+  $("p-table").innerHTML = `<div class="scroll"><table><thead><tr>
+      <th>#</th><th>aid</th><th>标题</th><th>分类</th><th>语言</th><th>阅读数</th><th>图片</th><th>视频</th><th>正文</th></tr></thead><tbody>${
+    d.items.map(x=>`<tr><td>${x.rank}</td><td>${esc(x.aid)}</td><td>${esc(x.title)}</td>
+      <td>${catBadge(x.category)}</td><td>${esc(x.language)}</td><td>${fmt(x.readNum)}</td>
+      <td>${x.images} 张</td><td>${x.hasVideo?'<span class="ok-note">有</span>':'—'}</td>
+      <td><span class="detail-toggle" onclick="toggleText(this,${esc(x.aid)})">查看</span></td></tr>
+      <tr><td colspan="9" style="padding:0 8px 8px"><div class="article-text" id="txt-${esc(x.aid)}">加载中…</div></td></tr>`).join("")
+  }</tbody></table></div>`;
+}
+async function toggleText(el, aid){
+  const box = $("txt-"+aid);
+  if(box.classList.toggle("open") && box.dataset.loaded === undefined){
+    try{ const d = await jget(`/articles/${aid}/text`); box.textContent = d.text; box.dataset.loaded = 1; }
+    catch(e){ box.textContent = "读取失败: " + e.message; }
+  }
+}
+
+/* ---------- tabs ---------- */
+document.querySelectorAll(".tab").forEach(t => t.onclick = () => {
+  document.querySelectorAll(".tab").forEach(x=>x.classList.toggle("on", x===t));
+  document.querySelectorAll(".pane").forEach(p=>p.classList.toggle("on", p.id === "pane-"+t.dataset.pane));
+  if(t.dataset.pane === "popular") loadPopular();
+});
+
+refreshStats(); qUsers(); qArticles();
+</script>
+</body>
+</html>

@@ -277,3 +277,92 @@ def _user_reads_join(uid: str, limit: int) -> dict:
     joined = [{**x, "article": articles.get(x["aid"])} for x in reads]
     return {"user": user, "join_node_local": unode,
             "read_count": len(joined), "reads": joined}
+
+
+# ---------- M4：Be-Read / Popular-Rank ----------
+
+@router.post("/admin/populate-beread")
+def admin_populate_beread():
+    """聚合 Read 填充 Be-Read（作业要求 4）。幂等，重跑清空重建。"""
+    from .pipeline import populate_beread
+    return populate_beread(r)
+
+
+@router.post("/admin/compute-ranks")
+def admin_compute_ranks():
+    """计算日/周/月 Top-5 热门榜。幂等，重跑清空重建。"""
+    from .pipeline import compute_ranks
+    return compute_ranks(r)
+
+
+@router.get("/popular/{granularity}")
+def popular(granularity: str, period: str | None = None):
+    """Top-5 热门文章 + 详情（作业要求 5：Be-Read ⋈ Article，含正文/图/视频位置）。"""
+    if granularity not in ("daily", "weekly", "monthly"):
+        raise HTTPException(400, "granularity 必须是 daily/weekly/monthly")
+    return cached_call(f"popular:{granularity}:{period}", 60,
+                       lambda: _popular_impl(granularity, period))
+
+
+def _popular_impl(granularity: str, period: str | None) -> dict:
+    from .pipeline import _nodes_for_gran
+    nodes = _nodes_for_gran(r, granularity)
+    coll = r.db(nodes[0])["popular_rank"]
+    # 只看本粒度（mongo2a 上 weekly/monthly 共存，不过滤会串台）
+    recent = list(coll.find({"temporalGranularity": granularity}, {"_id": 0})
+                  .sort("_id", -1).limit(12))
+    periods = [x["id"].replace(f"rank-{granularity}-", "") for x in recent]
+    if not periods:
+        raise HTTPException(404, "还没有榜单数据，先 POST /admin/compute-ranks")
+    sel = period if period in periods else periods[0]
+    rank = next(x for x in recent if x["id"] == f"rank-{granularity}-{sel}")
+
+    aids = rank["articleAidList"]
+    arts: dict = {}
+    for n in r.scan_nodes("article"):
+        for doc in r.db(n)["article"].find(
+                {"aid": {"$in": aids}},
+                {"_id": 0, "aid": 1, "title": 1, "category": 1, "language": 1,
+                 "hdfsDir": 1, "image": 1, "video": 1}):
+            arts.setdefault(doc["aid"], doc)
+
+    readnums: dict = {}
+    for n in r.scan_nodes("beread"):
+        for doc in r.db(n)["beread"].find({"aid": {"$in": aids}}, {"aid": 1, "readNum": 1}):
+            readnums.setdefault(doc["aid"], doc["readNum"])
+
+    items = []
+    for i, aid in enumerate(aids, 1):
+        a = arts.get(aid, {})
+        items.append({
+            "rank": i, "aid": aid, "title": a.get("title"),
+            "category": a.get("category"), "language": a.get("language"),
+            "readNum": rank.get("readNumList", [None] * len(aids))[i - 1],  # 本期阅读数（排名依据）
+            "totalReadNum": readnums.get(aid),                               # 全量阅读数（Be-Read）
+            "hasVideo": bool(a.get("video")),
+            "images": len([x for x in (a.get("image") or "").rstrip(",").split(",") if x]),
+            "hdfsDir": a.get("hdfsDir"),
+        })
+    return {"granularity": granularity, "period": sel, "periods": periods,
+            "items": items}
+
+
+# ---------- 统计（KPI 瓦片 / 监控预览）----------
+
+@router.get("/stats")
+def stats():
+    """各节点各集合的文档量与数据位置（作业要求 6 的数据面）。"""
+    out = {"nodes": [], "totals": {}}
+    totals: dict = {}
+    for node in sorted({n for t in ("user", "article", "read", "beread", "popular_rank")
+                        for n in r.scan_nodes(t)}):
+        info = r.node_info(node)
+        entry = {"node": node, "label": info["label"], "collections": {}}
+        for coll in ("user", "article", "read", "beread", "popular_rank"):
+            cnt = r.db(node)[coll].estimated_document_count()
+            if cnt:
+                entry["collections"][coll] = cnt
+                totals[coll] = totals.get(coll, 0) + cnt
+        out["nodes"].append(entry)
+    out["totals"] = totals
+    return out
