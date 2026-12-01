@@ -17,6 +17,7 @@ import requests
 NN = "http://namenode:50070"          # 容器网络内部地址
 PREFIX = NN + "/webhdfs/v1"
 USER = "root"                          # bde2020 镜像 staticuser；权限已关
+HDFS_ROOT = "/ddb/articles"            # 非结构化文件根目录
 
 
 def _url(path: str, **params: str) -> str:

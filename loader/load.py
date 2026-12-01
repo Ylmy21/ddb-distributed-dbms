@@ -26,7 +26,7 @@ import hdfs_client as hdfs
 DATA = os.environ.get("DATA_DIR", "/data")
 DB = "ddb"
 BATCH = 2000
-HDFS_ROOT = "/ddb/articles"
+HDFS_ROOT = hdfs.HDFS_ROOT
 
 
 def read_jsonl(path: str, limit: int | None = None):

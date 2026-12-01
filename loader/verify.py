@@ -93,7 +93,8 @@ def main() -> None:
     cli = MongoClient(catalog.META_URI)[catalog.META_DB]
     n_nodes = cli["nodes"].count_documents({})
     n_frags = cli["fragments"].count_documents({})
-    check("meta 已初始化", f"nodes={n_nodes}(应2) fragments={n_frags}(应9)", n_nodes == 2 and n_frags == 9)
+    check("meta 已初始化", f"nodes={n_nodes}(应2) fragments={n_frags}(应11)",
+          n_nodes == 2 and n_frags == 11)
 
     n_fail = sum(1 for _, _, ok in results if not ok)
     print(f"\n对账结果: {len(results) - n_fail}/{len(results)} 项通过" + ("" if n_fail == 0 else f"，{n_fail} 项失败 ❌"))

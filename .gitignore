@@ -21,3 +21,5 @@ data/
 .DS_Store
 Thumbs.db
 安全加固证据.html
+teammate-ssh-credentials.txt
+ssh-setup.log

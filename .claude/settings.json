@@ -44,7 +44,16 @@
       "Bash(echo \"exit=$?\")",
       "Bash(powershell -NoProfile -Command 'Get-NetFirewallRule -Direction Inbound -Action Block | Where-Object {$_.Enabled -eq \"True\"} | Select-Object -First 6 DisplayName, @{n=\"LocalPorts\";e={\\($_ | Get-NetFirewallPortFilter\\).LocalPort}} | Format-List')",
       "Bash(D:/anaconda3/python.exe scripts/security-evidence.py)",
-      "Bash(D:/anaconda3/python.exe -I scripts/security-evidence.py)"
+      "Bash(D:/anaconda3/python.exe -I scripts/security-evidence.py)",
+      "Bash(where git *)",
+      "Bash(git -C \"c:\\\\Users\\\\yuanl\\\\Documents\\\\hoemwork\\\\homework_project\\\\dbms\" remote -v)",
+      "Bash(powershell -NoProfile -Command 'Get-Service sshd -ErrorAction SilentlyContinue | Select-Object Status,StartType; Get-WindowsCapability -Online -Name \"OpenSSH.Server*\" 2>$null | Select-Object Name,State')",
+      "Bash(powershell -NoProfile -Command 'Start-Process powershell -Verb RunAs -Wait -ArgumentList \"-NoProfile -ExecutionPolicy Bypass -File c:\\\\Users\\\\yuanl\\\\Documents\\\\hoemwork\\\\homework_project\\\\dbms\\\\scripts\\\\setup-ssh-teammate.ps1\"')",
+      "Bash(powershell -NoProfile -Command 'Get-Service sshd | Select-Object Status,StartType | Format-List')",
+      "Bash(git check-ignore *)",
+      "Bash(powershell -NoProfile -Command 'Get-Service sshd | Format-List Status,StartType')",
+      "Bash(powershell -NoProfile -Command 'Select-String -Path C:\\\\ProgramData\\\\ssh\\\\sshd_config -Pattern \"AllowUsers|Match User|AllowTcpForwarding|PermitTTY|ForceCommand\" | ForEach-Object {$_.Line}')",
+      "Bash(netstat -ano -p TCP)"
     ],
     "additionalDirectories": [
       "c:\\Users\\yuanl"
