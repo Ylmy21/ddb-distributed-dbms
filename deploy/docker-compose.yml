@@ -11,6 +11,7 @@ volumes:
   mongo2b_data:
   namenode_data:
   datanode_data:
+  gen_data:
 
 services:
   # ================= DBMS1：rs0 = mongo1a(主) + mongo1b(热备) + arb1 =================
@@ -98,6 +99,7 @@ services:
   namenode:
     image: bde2020/hadoop-namenode:2.0.0-hadoop2.7.4-java8
     container_name: namenode
+    hostname: namenode
     networks: [ddb-net]
     ports:
       - "127.0.0.1:50070:50070"   # Web UI
@@ -112,6 +114,7 @@ services:
   datanode:
     image: bde2020/hadoop-datanode:2.0.0-hadoop2.7.4-java8
     container_name: datanode
+    hostname: datanode
     networks: [ddb-net]
     ports:
       - "127.0.0.1:50075:50075"   # WebHDFS 数据通道（加载器用）
@@ -121,3 +124,29 @@ services:
       - datanode_data:/hadoop/dfs/data
     depends_on: [namenode]
     restart: unless-stopped
+
+  # ============ 批量加载器（M2）：docker compose --profile loader 使用 ============
+  # 数据暂存：先起 staging 容器，docker cp 数据进卷，再 run loader
+  #   docker compose -f deploy/docker-compose.yml --profile loader up -d --no-deps loader-stage
+  #   docker cp /path/to/generator/user.dat loader-stage:/data/  (article.dat read.dat articles 同理)
+  #   docker compose ... down loader-stage
+  #   docker compose ... run --rm loader python load.py --smoke
+  loader:
+    build: ../loader
+    container_name: loader
+    profiles: ["loader"]
+    networks: [ddb-net]
+    environment:
+      DATA_DIR: /data
+    volumes:
+      - gen_data:/data
+    depends_on: [mongo1a, mongo2a, namenode, datanode]
+
+  loader-stage:
+    image: mongo:7          # 复用已缓存镜像，免拉取
+    container_name: loader-stage
+    profiles: ["loader"]
+    networks: [ddb-net]
+    command: sleep infinity
+    volumes:
+      - gen_data:/data

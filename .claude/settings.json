@@ -41,7 +41,10 @@
       "Bash(\"/c/Program Files/Docker/Docker/resources/bin/docker.exe\" --version)",
       "Bash(powershell -NoProfile -Command 'Start-Process \"C:\\\\Program Files\\\\Docker\\\\Docker\\\\Docker Desktop.exe\"')",
       "Bash(D:/anaconda3/python.exe scripts/check-env.py)",
-      "Bash(echo \"exit=$?\")"
+      "Bash(echo \"exit=$?\")",
+      "Bash(powershell -NoProfile -Command 'Get-NetFirewallRule -Direction Inbound -Action Block | Where-Object {$_.Enabled -eq \"True\"} | Select-Object -First 6 DisplayName, @{n=\"LocalPorts\";e={\\($_ | Get-NetFirewallPortFilter\\).LocalPort}} | Format-List')",
+      "Bash(D:/anaconda3/python.exe scripts/security-evidence.py)",
+      "Bash(D:/anaconda3/python.exe -I scripts/security-evidence.py)"
     ],
     "additionalDirectories": [
       "c:\\Users\\yuanl"
