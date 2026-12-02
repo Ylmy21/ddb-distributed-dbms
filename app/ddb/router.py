@@ -102,11 +102,12 @@ class Router:
 
     # ---- 路由决策 ----
     def route_insert(self, table: str, doc: dict) -> list[str]:
-        """写入路由：返回应写入的节点列表（多节点=副本）。"""
+        """写入路由：返回应写入的节点列表（多节点=副本）。
+        分片键比较用 _norm（兼容 'HongKong'/'Hong Kong' 拼写差异——fuzz 抓出的 B3）。"""
         frags = [f for f in self.fragments if f["table"] == table]
         for f in frags:
             cond = f.get("filter")
-            if cond and all(doc.get(k) == v for k, v in cond.items()):
+            if cond and all(_norm(str(doc.get(k, ""))) == _norm(str(v)) for k, v in cond.items()):
                 return f["nodes"]
         raise ValueError(f"{table} 无法路由: {doc}")
 

@@ -83,7 +83,10 @@
       "Bash(timeout 12 D:/anaconda3/python.exe -m uvicorn ddb.main:app --host 127.0.0.1 --port 8000)",
       "Bash(powershell -NoProfile -Command 'Get-NetTCPConnection -LocalPort 8000 -State Listen -ErrorAction SilentlyContinue | ForEach-Object { Stop-Process -Id $_.OwningProcess -Force }')",
       "Bash(D:/anaconda3/python.exe -c \"import ddb.main; print\\('import ok'\\)\")",
-      "Bash(curl -s -w \"\\\\nHTTP %{http_code}, %{time_total}s\\\\n\" -X POST --max-time 120 http://127.0.0.1:8000/admin/rebalance)"
+      "Bash(curl -s -w \"\\\\nHTTP %{http_code}, %{time_total}s\\\\n\" -X POST --max-time 120 http://127.0.0.1:8000/admin/rebalance)",
+      "Bash(powershell -NoProfile -Command 'Get-NetTCPConnection -LocalPort 8000 -State Listen -ErrorAction SilentlyContinue | ForEach-Object { $p = Get-Process -Id $_.OwningProcess; \"{0} PID={1} 开始于 {2}\" -f $p.ProcessName, $p.Id, $p.StartTime }')",
+      "Bash(D:/anaconda3/python.exe scripts/fuzz.py --ops 300 --seed 42)",
+      "Bash(powershell -NoProfile -Command 'Get-NetTCPConnection -LocalPort 8000 -State Listen -ErrorAction SilentlyContinue | ForEach-Object { $p = Get-Process -Id $_.OwningProcess; \"唯一实例: {0} PID={1}\" -f $p.ProcessName, $p.Id }')"
     ],
     "additionalDirectories": [
       "c:\\Users\\yuanl"

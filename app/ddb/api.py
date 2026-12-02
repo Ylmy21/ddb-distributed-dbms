@@ -14,6 +14,7 @@ import json
 import uuid
 
 import requests
+from pymongo.errors import DuplicateKeyError
 from fastapi import APIRouter, HTTPException, Query
 from redis import Redis
 
@@ -107,6 +108,7 @@ def get_user(uid: str):
 
 
 @router.post("/users", status_code=201)
+@failover_retry
 def insert_user(body: dict):
     if body.get("region") not in ("Beijing", "Hong Kong"):
         raise HTTPException(400, "region 必须是 Beijing 或 Hong Kong")
@@ -115,12 +117,25 @@ def insert_user(body: dict):
     doc["_id"] = doc["id"]
     nodes = r.route_insert("user", doc)      # User 无副本，单节点
     for n in nodes:
-        r.db(n)["user"].insert_one(doc)
+        try:
+            r.db(n)["user"].insert_one(doc)
+        except DuplicateKeyError:
+            raise HTTPException(409, f"id/uid 已存在: {doc['id']}")
     return {"inserted": 1, "uid": uid, "nodes": nodes}
+
+
+USER_UPDATABLE = {"name", "gender", "email", "phone", "dept", "grade",
+                  "language", "role", "preferTags", "obtainedCredits"}
 
 
 @router.put("/users/{uid}")
 def update_user(uid: str, body: dict):
+    # 分片键不可改（fuzz 抓出的 B2：改 region 而不搬数据 = 数据错位）
+    if "region" in body or "uid" in body or "id" in body:
+        raise HTTPException(400, "region/uid/id 是分片键，不允许修改（迁移请走 /admin 接口）")
+    bad = set(body) - USER_UPDATABLE
+    if bad:
+        raise HTTPException(400, f"未知字段: {sorted(bad)}")
     for n in r.scan_nodes("user"):
         res = r.db(n)["user"].update_one({"uid": uid}, {"$set": body})
         if res.matched_count:
@@ -187,7 +202,10 @@ def insert_article(body: dict):
     doc["_id"] = doc["id"]
     nodes = r.route_insert("article", doc)   # science -> 双节点副本
     for n in nodes:
-        r.db(n)["article"].insert_one(doc)
+        try:
+            r.db(n)["article"].insert_one(doc)
+        except DuplicateKeyError:
+            raise HTTPException(409, f"id/aid 已存在: {doc['id']}")
     return {"inserted": 1, "aid": aid, "nodes": nodes,
             "replica": len(nodes) > 1}
 

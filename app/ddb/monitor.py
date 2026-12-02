@@ -38,10 +38,14 @@ class Monitor:
         self._thread: threading.Thread | None = None
 
     # ---- 应用自身 ----
+    # 内部流量不计入业务 QPS：监控页轮询/静态页/健康检查（否则曲线自引用，显示~0.6假QPS）
+    EXCLUDE = ("/monitor", "/static", "/health", "/favicon")
+
     def note_request(self, path: str) -> None:
         with self._req_lock:
             self.req_counts[path] += 1
-            self.req_recent.append(time.time())
+            if not path.startswith(self.EXCLUDE):
+                self.req_recent.append(time.time())
 
     # ---- 各数据源采样 ----
     def _mongo_node(self, node: str) -> dict:
