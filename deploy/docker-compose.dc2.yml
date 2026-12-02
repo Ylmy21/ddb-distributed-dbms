@@ -1,0 +1,72 @@
+# 数据中心2（DC2）—— O-d 跨数据中心迁移的目标栈。
+# 与 DC1 完全隔离：独立网络 ddb-net-dc2 + 独立端口（127.0.0.1 环回发布）。
+# 结构与 DC1 对等：2 个 DBMS 节点 + 1 套 HDFS（NN+DN）。
+# 启动: docker compose -f deploy/docker-compose.dc2.yml up -d
+# 迁移: POST /admin/migrate-dc （见 scripts/demo-migrate-dc.sh）
+# 下线: docker compose -f deploy/docker-compose.dc2.yml down -v
+name: ddb-dc2
+
+networks:
+  ddb-net-dc2:
+    name: ddb-net-dc2
+
+volumes:
+  mongo4a_data:
+  mongo5a_data:
+  namenode2_data:
+  datanode2_data:
+
+services:
+  # ============ DC2-DBMS1（对应 DC1 的 mongo1a，单节点 mongod）============
+  mongo4a:
+    image: mongo:7
+    container_name: mongo4a
+    command: ["mongod", "--bind_ip_all"]
+    networks: [ddb-net-dc2]
+    ports:
+      - "127.0.0.1:27022:27017"
+    volumes:
+      - mongo4a_data:/data/db
+    restart: unless-stopped
+
+  # ============ DC2-DBMS2（对应 DC1 的 mongo2a）============
+  mongo5a:
+    image: mongo:7
+    container_name: mongo5a
+    command: ["mongod", "--bind_ip_all"]
+    networks: [ddb-net-dc2]
+    ports:
+      - "127.0.0.1:27023:27017"
+    volumes:
+      - mongo5a_data:/data/db
+    restart: unless-stopped
+
+  # ============ DC2 的 HDFS：namenode2 + datanode2 ============
+  namenode2:
+    image: bde2020/hadoop-namenode:2.0.0-hadoop2.7.4-java8
+    container_name: namenode2
+    hostname: namenode2
+    networks: [ddb-net-dc2]
+    ports:
+      - "127.0.0.1:50071:50070"   # Web UI / WebHDFS（经宿主机环回访问）
+    env_file:
+      - ./hadoop/hadoop-dc2.env
+    environment:
+      CLUSTER_NAME: ddb-dc2
+    volumes:
+      - namenode2_data:/hadoop/dfs/name
+    restart: unless-stopped
+
+  datanode2:
+    image: bde2020/hadoop-datanode:2.0.0-hadoop2.7.4-java8
+    container_name: datanode2
+    hostname: datanode2
+    networks: [ddb-net-dc2]
+    ports:
+      - "127.0.0.1:50076:50075"   # WebHDFS 数据通道（307 重定向目标）
+    env_file:
+      - ./hadoop/hadoop-dc2.env
+    volumes:
+      - datanode2_data:/hadoop/dfs/data
+    depends_on: [namenode2]
+    restart: unless-stopped

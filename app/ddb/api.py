@@ -178,14 +178,16 @@ def get_article_text(aid: str):
     for n in r.scan_nodes("article"):
         doc = r.db(n)["article"].find_one({"aid": aid}, {"_id": 0, "hdfsDir": 1, "text": 1})
         if doc:
-            url = f"{config.WEBHDFS_URL}{doc['hdfsDir']}/{doc['text']}?op=OPEN&user.name=root"
+            # 存储位置走 catalog（O-d 迁移后自动指向 DC2 的 NameNode/DataNode）
+            store = r.hdfs_store
+            url = f"{store['webhdfs']}{doc['hdfsDir']}/{doc['text']}?op=OPEN&user.name=root"
             # WebHDFS OPEN 会 307 到 datanode:50075（容器名，宿主机解析不了）
-            # -> 手动跟随并把主机名改写为 127.0.0.1（该端口已发布在环回上）
+            # -> 手动跟随并把主机名改写为该数据中心的环回数据通道
             resp = requests.get(url, allow_redirects=False, timeout=30)
             if resp.status_code in (301, 302, 307):
                 from urllib.parse import urlsplit, urlunsplit
                 parts = urlsplit(resp.headers["Location"])
-                resp = requests.get(urlunsplit((parts.scheme, "127.0.0.1:50075",
+                resp = requests.get(urlunsplit((parts.scheme, store["datanode_host"],
                                                 parts.path, parts.query, "")), timeout=60)
             if resp.status_code != 200:
                 raise HTTPException(502, f"HDFS 读取失败: {resp.status_code}")
@@ -367,6 +369,32 @@ def admin_add_node(node: str, take: list[str] = Query(...)):
         return add_node(r, node, takes)
     except ValueError as e:
         raise HTTPException(400, str(e))
+
+
+# ---------- O-d：跨数据中心迁移 ----------
+
+@router.post("/admin/migrate-dc")
+@failover_retry
+def admin_migrate_dc(target: str = "dc2", hdfs_prefix: str | None = None,
+                     skip_hdfs: bool = False):
+    """O-d：把数据中心整体迁到 DC2（结构化片段 + HDFS 文件树 + 目录翻转）。
+
+    前置：docker compose -f deploy/docker-compose.dc2.yml up -d
+    拷贝语义：DC1 数据保留，POST /admin/restore 秒级回切。
+    skip_hdfs=true：只迁结构化数据（HDFS 为空/演示快速路径时用）。
+    hdfs_prefix：只搬指定子树（如 /ddb/articles/article1）。"""
+    from .ops import migrate_dc
+    try:
+        return migrate_dc(r, target, hdfs_prefix=hdfs_prefix, skip_hdfs=skip_hdfs)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
+
+@router.get("/admin/stores")
+def admin_stores():
+    """当前 HDFS 存储位置（数据中心视角；迁移后 active 翻转）。"""
+    return {"stores": [dict(s) for s in r.meta["stores"].find()],
+            "active": r.hdfs_store}
 
 
 @router.get("/popular/{granularity}")

@@ -15,6 +15,7 @@ DEFAULT_NODES = {
                                 "mongodb://127.0.0.1:27019/?directConnection=true"],
         "replset": "rs0",
         "role": "active",
+        "dc": "dc1",
     },
     "mongo2a": {
         "label": "DBMS2",
@@ -26,6 +27,7 @@ DEFAULT_NODES = {
                                 "mongodb://127.0.0.1:27020/?directConnection=true"],
         "replset": "rs1",
         "role": "active",
+        "dc": "dc1",
     },
 }
 
@@ -63,5 +65,55 @@ NEW_NODE_PROFILES = {
         "uri_host_candidates": ["mongodb://127.0.0.1:27021/?directConnection=true"],
         "replset": None,
         "role": "active",
+        "dc": "dc1",
     },
 }
+
+# O-d 跨数据中心迁移：数据中心2（DC2）节点档案。
+# 对应 deploy/docker-compose.dc2.yml；migrate_dc 注册进 catalog 用。
+# 拓扑与 DC1 对等（DBMS1/DBMS2 各一个逻辑节点），但为独立单机 mongod
+# （DC2 的容灾不是 O-d 的考察点，保持栈轻量）。
+DC2_NODES = {
+    "mongo4a": {
+        "label": "DC2-DBMS1",
+        "uri": "mongodb://mongo4a:27017/?directConnection=true",
+        "uri_host": "mongodb://127.0.0.1:27022/?directConnection=true",
+        "uri_candidates": ["mongodb://mongo4a:27017/?directConnection=true"],
+        "uri_host_candidates": ["mongodb://127.0.0.1:27022/?directConnection=true"],
+        "replset": None,
+        "role": "active",
+        "dc": "dc2",
+    },
+    "mongo5a": {
+        "label": "DC2-DBMS2",
+        "uri": "mongodb://mongo5a:27017/?directConnection=true",
+        "uri_host": "mongodb://127.0.0.1:27023/?directConnection=true",
+        "uri_candidates": ["mongodb://mongo5a:27017/?directConnection=true"],
+        "uri_host_candidates": ["mongodb://127.0.0.1:27023/?directConnection=true"],
+        "replset": None,
+        "role": "active",
+        "dc": "dc2",
+    },
+}
+
+# O-d：节点迁移映射（migrate_dc 的默认 plan）——DC1 节点 -> 对应的 DC2 节点。
+# 片段按此映射逐个搬数据并改目录，副本拓扑保持不变（science 双副本 -> DC2 仍是双副本）。
+DC_NODE_MAP = {"mongo1a": "mongo4a", "mongo2a": "mongo5a"}
+
+# O-d：HDFS 存储位置也属于"数据中心"，随迁移切换（非结构化数据跟数据中心走）。
+# catalog 的 stores 集合持久化；active=true 的那个是当前读写目标。
+# 路由器/监控/正文读取都从这里取位置 —— 迁移 = 搬文件 + 翻转 active。
+# jmx        : NameNode JMX 采集地址（监控用）
+# datanode_host: WebHDFS 307 重定向改写目标（宿主机视角的数据通道端口）
+DEFAULT_STORES = [
+    {"_id": "dc1",
+     "webhdfs": "http://127.0.0.1:50070/webhdfs/v1",
+     "datanode_host": "127.0.0.1:50075",
+     "jmx": "http://127.0.0.1:50070/jmx",
+     "active": True},
+    {"_id": "dc2",
+     "webhdfs": "http://127.0.0.1:50071/webhdfs/v1",
+     "datanode_host": "127.0.0.1:50076",
+     "jmx": "http://127.0.0.1:50071/jmx",
+     "active": False},
+]

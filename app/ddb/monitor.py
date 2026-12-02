@@ -107,7 +107,11 @@ class Monitor:
     def _hdfs_stats(self) -> dict:
         try:
             import json as _json
-            jmx = requests.get(config.WEBHDFS_NN_JMX, timeout=3).json()
+            # 存储位置走 catalog（O-d 迁移后监控自动采样 DC2 的 NameNode）
+            store = get_router().hdfs_store
+            jmx = requests.get(
+                f"{store['jmx']}?qry=Hadoop:service=NameNode,name=NameNodeInfo",
+                timeout=3).json()
             b = jmx["beans"][0]
             total, used = b.get("CapacityTotal", 0), b.get("CapacityUsed", 0)
             live = 0
@@ -118,7 +122,8 @@ class Monitor:
                     live += 1
             elif b.get("LiveNodes"):
                 live = len(_json.loads(b["LiveNodes"]))
-            return {"ok": True, "totalGB": round(total / 2**30, 1), "usedGB": round(used / 2**30, 1),
+            return {"ok": True, "dc": store.get("_id"),
+                    "totalGB": round(total / 2**30, 1), "usedGB": round(used / 2**30, 1),
                     "usedPct": round(used / total * 100, 1) if total else 0,
                     "files": b.get("TotalFiles"), "blocks": b.get("TotalBlocks"),
                     "liveNodes": live}
