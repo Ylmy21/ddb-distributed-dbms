@@ -1,15 +1,17 @@
 # DDB — 分布式数据库课程大作业
 
-用 Docker 编排的"数据中心"：应用层自实现分片路由，MongoDB×2（各带热备副本集）存结构化数据，HDFS 存文章正文/图片/视频，Redis 做热点缓存，FastAPI 提供 REST API 与监控面板。
+用 Docker 编排的"数据中心"：应用层自实现分片路由，MongoDB×2（各带热备副本集）存结构化数据，HDFS 存文章正文/图片/视频，Redis 做热点缓存，FastAPI 提供 REST API 与监控面板；另有一套完全隔离的**数据中心2（DC2）**栈用于 O-d 跨中心迁移演示。
+
+**交付物**：代码（本仓库）· [研究报告](docs/report.md) · [操作手册](docs/manual.md) · [评估实验数据](docs/evaluation-results.md)（运行 bench 生成）
 
 ## 目录结构
 
 ```
-deploy/    docker-compose 与各组件配置（Mongo 副本集、HDFS、Redis）
-app/       FastAPI 应用（路由器 / 查询 API / 监控面板）
+deploy/    docker-compose 与各组件配置（DC1 主栈、DC2 迁移栈、Mongo 副本集、HDFS、Redis）
+app/       FastAPI 应用（路由器 / 查询 API / 运维操作 / 监控面板）
 loader/    批量加载器（M2）
-monitor/   监控采集（M5）
-scripts/   辅助脚本（数据生成、环境自检）
+scripts/   辅助脚本（环境自检、四个高级功能演示、评估基准、健壮性 fuzz）
+tests/     本地单元测试（HDFS 跨栈复制 / migrate_dc 全流程，无需起栈即可跑）
 docs/      报告与手册
 ```
 
@@ -31,6 +33,8 @@ cd app && pip install -r requirements.txt && uvicorn ddb.main:app --reload
 # Swagger: http://localhost:8000/docs
 ```
 
+详细安装/加载/演示流程见 [操作手册](docs/manual.md)。
+
 ## 分片规则（路由器依据）
 
 | 表 | 分片键 | DBMS1 (mongo1, rs0) | DBMS2 (mongo2, rs1) |
@@ -40,3 +44,35 @@ cd app && pip install -r requirements.txt && uvicorn ddb.main:app --reload
 | Read | uid→region | Beijing 用户 | HK 用户 |
 | BeRead | aid→category | science(副本) | science + technology |
 | PopularRank | temporalGranularity | daily | weekly + monthly |
+
+## 高级功能演示（可选功能 a/b/c/d 全部完成）
+
+| 功能 | 脚本 | 说明 |
+|---|---|---|
+| O-a 热备容错 | `bash scripts/demo-failover.sh` | kill 主节点，副本集自动切主，中间件重选连接（实测恢复约 10s） |
+| O-c 摘除节点 | `bash scripts/demo-drop-node.sh` | 独占片段迁移 + 目录更新，查询不中断（44 万文档 10.8s） |
+| O-b 扩容 | `bash scripts/demo-expand.sh` | DBMS3 加入接管片段（0.9s），写读自动跟随 |
+| O-d 跨中心迁移 | `bash scripts/demo-migrate-dc.sh` | DC2 独立栈上线 → 片段+HDFS 文件树迁移 → 对账 → 目录原子翻转；关 DC1 仍可查，restore 秒级回切 |
+
+快速演示 O-d（只搬一篇文章的 HDFS 文件）：`HDFS_PREFIX=/ddb/articles/article1 bash scripts/demo-migrate-dc.sh`
+
+数据中心2 单独启停：
+
+```bash
+docker compose -f deploy/docker-compose.dc2.yml up -d    # 上线 DC2（mongo4a/5a + namenode2/datanode2）
+docker compose -f deploy/docker-compose.dc2.yml down -v  # 下线并清数据
+```
+
+## 评估与测试
+
+```bash
+D:/anaconda3/python.exe scripts/bench.py                  # M6 评估实验（E1~E4）→ docs/evaluation-results.md
+D:/anaconda3/python.exe scripts/bench.py --with-aggregate # 含 E5 聚合管道计时
+D:/anaconda3/python.exe scripts/fuzz.py --ops 300 --seed 42   # 健壮性 fuzz（修后 1600 ops 零 bug）
+python3 tests/test_hdfs_migration.py                      # 跨栈 HDFS 复制单元测试（无需起栈）
+python3 tests/test_migrate_dc.py                          # migrate_dc 全流程单元测试（内存目录）
+```
+
+## 安全
+
+所有发布端口仅绑定 `127.0.0.1`；Redis 启用密码认证；队友经 SSH 隧道接入（见 [docs/teammate-access.md](docs/teammate-access.md)）。换机重部署后跑 `python scripts/check-env.py`，`[3.5]` 两行 OK 即为加固生效。
