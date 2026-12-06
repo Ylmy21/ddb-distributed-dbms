@@ -3,6 +3,8 @@
 开发模式下应用跑在宿主机，通过 compose 发布的端口访问各容器。
 """
 
+import os
+
 # ---- DBMS 节点（结构化数据）----
 # directConnection=True：避免驱动在宿主机上做副本集拓扑发现时
 # 解析容器内部主机名失败
@@ -30,8 +32,13 @@ DB_NAME = "ddb"
 META_DB = "ddb_meta"   # 分配目录所在库（在 DBMS1 副本集里，主宕自动漂移到备）
 
 # catalog 物理位置的锚点（部署参数；其余一切节点信息都从 catalog 读）
-META_CANDIDATES = ["mongodb://127.0.0.1:27017/?directConnection=true",
-                   "mongodb://127.0.0.1:27019/?directConnection=true"]
+# O-d 全量下线 DC1 时，迁移已把 ddb_meta 镜像到 DC2（mongo4a），
+# 此时用环境变量把锚点指过去再重启应用即可：
+#   set DDB_META_CANDIDATES=mongodb://127.0.0.1:27022/?directConnection=true
+META_CANDIDATES = [x for x in os.environ.get(
+    "DDB_META_CANDIDATES",
+    "mongodb://127.0.0.1:27017/?directConnection=true,"
+    "mongodb://127.0.0.1:27019/?directConnection=true").split(",") if x]
 COLL_USER = "user"
 COLL_ARTICLE = "article"
 COLL_READ = "read"

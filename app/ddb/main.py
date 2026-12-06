@@ -25,7 +25,7 @@ async def _lifespan(app: FastAPI):
     monitor.stop()
 
 
-app = FastAPI(title="DDB Data Center", version="0.4.0", lifespan=_lifespan)
+app = FastAPI(title="DDB Data Center", version="0.5.0", lifespan=_lifespan)
 app.include_router(api_router)
 app.include_router(monitor_router)
 

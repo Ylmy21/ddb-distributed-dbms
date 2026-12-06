@@ -1,21 +1,28 @@
-"""O-c 摘除节点 / O-b 扩容 共用的运维操作：按分配目录搬数据 + 改目录。
+"""O-c 摘除节点 / O-b 扩容 / O-d 跨数据中心迁移 共用的运维操作：按分配目录搬数据 + 改目录。
 
 原则（对应"一切路由决策走元数据"）：
   - 数据搬哪、目录改成什么，全部由 catalog 推导
   - 多副本片段无需搬数据（副本已在其他节点）
   - rebalance：让物理数据严格对齐目录（清理错位文档）
+  - O-d：数据中心 = DBMS 层 + HDFS 层；迁移是"拷贝 + 目录翻转"，
+    DC1 数据保留（可秒级回切 restore）
 """
 
 from __future__ import annotations
 
+import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
+from urllib.parse import urlencode, urlsplit, urlunsplit
 
+import requests
 from pymongo import MongoClient
 from pymongo.errors import BulkWriteError
 
 from .router import Router
 
 BATCH = 2000
+HDFS_WORKERS = 12        # 跨栈 HDFS 复制的并发度
 
 
 def _region_variants(value: str) -> list[str]:
@@ -130,15 +137,20 @@ def restore_catalog(r: Router) -> dict:
 
     顺序至关重要：
       1) 先重写 fragments（目标成员就位）
-      2) rehome 回迁数据 —— 此时扩容节点仍在注册表里，可作为数据源
-      3) 再重写 nodes 注册表（扩容节点退出数据面）
+      2) rehome 回迁数据 —— 此时扩容/DC2 节点仍在注册表里，可作为数据源
+      3) 再重写 nodes 注册表（扩容/DC2 节点退出数据面）
       4) rebalance 清理错位
-    （若第 2 步在第 3 步之后，扩容节点已不在注册表 -> 找不到持有者 -> 数据悬空丢失）"""
-    from .catalog_defaults import DEFAULT_NODES, DEFAULT_FRAGMENTS
+    （若第 2 步在第 3 步之后，扩容节点已不在注册表 -> 找不到持有者 -> 数据悬空丢失）
+    O-d 迁移后调用此接口 = 秒级回切：片段指回 DC1（拷贝语义，数据本就保留），
+    HDFS 存储位置翻回 dc1，DC2 节点退出注册表。"""
+    from .catalog_defaults import DEFAULT_NODES, DEFAULT_FRAGMENTS, DEFAULT_STORES
     r.meta["fragments"].delete_many({})
     r.meta["fragments"].insert_many(
         [{"_id": f"{t}:{i}", "table": t, **f}
          for t, frags in DEFAULT_FRAGMENTS.items() for i, f in enumerate(frags)])
+    # HDFS 存储位置复位到 DC1（O-d 迁移把 active 翻到了 dc2）
+    r.meta["stores"].delete_many({})
+    r.meta["stores"].insert_many([dict(s) for s in DEFAULT_STORES])
     r.invalidate_all()
     recovered = rehome(r)
 
@@ -173,13 +185,23 @@ def rehome(r: Router) -> dict:
             flt = _frag_flt(r, table, frag)
             if flt is None:
                 continue
-            holders = [n for n in _active_nodes(r)
-                       if r.db(n)[table].count_documents(flt) > 0]
+            # 持有者探测容错：DC2 栈/扩容节点已关机时跳过（不可作为数据源），
+            # 交给其余持有者或留空 —— restore 因此可以在 DC2 下线后执行。
+            holders: list[str] = []
+            for n in _active_nodes(r):
+                try:
+                    if r.db(n)[table].count_documents(flt) > 0:
+                        holders.append(n)
+                except Exception:  # noqa: BLE001
+                    continue
             if not holders:
                 continue                      # 全网都没有该片段数据（本身为空）
             for member in frag["nodes"]:
-                if r.db(member)[table].count_documents(flt) > 0:
-                    continue
+                try:
+                    if r.db(member)[table].count_documents(flt) > 0:
+                        continue
+                except Exception:  # noqa: BLE001
+                    pass                       # 成员不可达 -> 视为缺失，尝试回迁
                 c = _copy(r, table, holders[0], member, flt)
                 if c:
                     value = (list(frag["filter"].values())[0] if frag.get("filter")
@@ -254,3 +276,301 @@ def add_node(r: Router, node: str, takes: list[tuple[str, str]]) -> dict:
     rb = rebalance(r)
     return {"added": node, "took": [f"{t}:{v}" for t, v in takes], "moved": moved,
             "cleaned": rb.get("removed"), "secs": round(time.time() - t0, 1)}
+
+
+# =====================================================================
+# O-d：跨数据中心迁移（Data migration from one data center to others）
+# =====================================================================
+# 一个"数据中心" = DBMS 层（2 个逻辑节点） + HDFS 层（NN+DN）。
+# DC2 由 deploy/docker-compose.dc2.yml 独立成栈（独立网络/端口/卷），
+# 迁移全程经宿主机环回跨栈搬运 —— 与真实跨机房迁移同构，只是链路换成了 loopback。
+#
+# 迁移 = 拷贝 + 目录翻转（transactional 语义）：
+#   1. 校验节点映射（当前所有片段的节点都必须在 DC_NODE_MAP 里）
+#   2. 探测 DC2 节点可达（不可达直接失败，DC1 继续服务，零影响）
+#   3. 逐片段拷贝结构化数据（拓扑保持：science 双副本 -> DC2 仍双副本）
+#   4. 拷贝 HDFS 文件树（WebHDFS 流式，LISTSTATUS 遍历 + 并发传输）
+#   5. 对账（每个片段 src/dst 文档数一致；HDFS 文件数一致），不一致则中止
+#   6. 原子翻转 catalog：fragments 指向 DC2，DC1 节点标记 migrated，
+#      stores 翻转 active -> dc2；元数据本身也镜像到 DC2
+#   7. 清空 Redis（cache-aside，缓存从 DC2 重建）
+# DC1 数据保留（拷贝语义），/admin/restore 可秒级回切。
+
+
+def _frag_value(frag: dict):
+    return list(frag["filter"].values())[0] if frag.get("filter") else frag.get("by_user_region")
+
+
+def _ensure_dc_indexes(r: Router, node_ids: list[str]) -> None:
+    """给 DC2 节点补齐与 DC1 相同的索引（迁移不止搬数据，还有访问路径）。"""
+    for n in node_ids:
+        db = r.db(n)
+        db["user"].create_index("region")
+        db["user"].create_index("uid")
+        db["article"].create_index("category")
+        db["article"].create_index("aid")
+        db["read"].create_index([("uid", 1), ("aid", 1)])
+        db["read"].create_index("timestamp")
+        db["beread"].create_index("aid")
+        db["popular_rank"].create_index("temporalGranularity")
+
+
+# ---- WebHDFS 跨栈搬运（每个工作线程独立 Session，连接复用）----
+
+_tls = threading.local()
+
+
+def _sess() -> requests.Session:
+    if not hasattr(_tls, "s"):
+        _tls.s = requests.Session()
+    return _tls.s
+
+
+def _hdfs_url(store: dict, path: str, op: str, extra: dict | None = None) -> str:
+    params: dict = {"op": op, "user.name": "root"}
+    if extra:
+        params.update(extra)
+    return f"{store['webhdfs']}{path}?{urlencode(params)}"
+
+
+def _rewrite_host(url: str, host: str) -> str:
+    """WebHDFS 307 重定向的 Location 指向容器名（宿主机解析不了），
+    改写为 store 里登记的宿主机环回数据通道。"""
+    p = urlsplit(url)
+    return urlunsplit((p.scheme, host, p.path, p.query, ""))
+
+
+def _hdfs_list(store: dict, path: str) -> list[dict] | None:
+    try:
+        resp = _sess().get(_hdfs_url(store, path, "LISTSTATUS"), timeout=60)
+        if resp.status_code != 200:
+            return None
+        return resp.json()["FileStatuses"]["FileStatus"]
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def _hdfs_read(store: dict, path: str, timeout: int = 300) -> bytes | None:
+    """OPEN：先打 NameNode，307 后跟到 DataNode（主机名改写为环回端口）。"""
+    try:
+        s = _sess()
+        resp = s.get(_hdfs_url(store, path, "OPEN"), allow_redirects=False, timeout=30)
+        if resp.status_code == 200:
+            return resp.content
+        if resp.status_code != 307:
+            return None
+        resp = s.get(_rewrite_host(resp.headers["Location"], store["datanode_host"]),
+                     timeout=timeout)
+        return resp.content if resp.status_code == 200 else None
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def _hdfs_mkdirs(store: dict, path: str) -> bool:
+    try:
+        return _sess().put(_hdfs_url(store, path, "MKDIRS"), timeout=60).status_code == 200
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def _hdfs_write(store: dict, path: str, data: bytes) -> bool:
+    """CREATE：两段式（NN 307 -> DN 直写，主机名改写为环回端口）。幂等 overwrite。"""
+    try:
+        s = _sess()
+        r1 = s.put(_hdfs_url(store, path, "CREATE", {"overwrite": "true"}),
+                   allow_redirects=False, timeout=60)
+        if r1.status_code == 201:
+            return True
+        if r1.status_code != 307:
+            return False
+        r2 = s.put(_rewrite_host(r1.headers["Location"], store["datanode_host"]),
+                   data=data, timeout=300)
+        return r2.status_code == 201
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def _copy_hdfs_tree(src: dict, dst: dict, root: str = "/ddb") -> dict:
+    """把 root 子树从 src 数据中心流式复制到 dst 数据中心。
+
+    遍历与拷贝流水线化：目录遍历串行推进（LISTSTATUS 很轻），
+    文件一旦被发现就提交进线程池搬运，不等全树遍历完。"""
+    t0 = time.time()
+    root_listing = _hdfs_list(src, root)
+    if root_listing is None:
+        return {"ok": False, "files": 0,
+                "error": (f"源 HDFS 不可达或路径不存在: {root}（若 HDFS 本身为空，"
+                          f"可用 skip_hdfs=true 跳过非结构化数据迁移）")}
+
+    done = {"files": 0, "bytes": 0}
+    fails: list[str] = []
+    lock = threading.Lock()
+
+    def _cp_one(path: str, size: int) -> None:
+        parent = path.rsplit("/", 1)[0]
+        _hdfs_mkdirs(dst, parent)                  # 幂等；目录随文件并行补建
+        data = _hdfs_read(src, path)
+        if data is None or not _hdfs_write(dst, path, data):
+            with lock:
+                fails.append(path)
+            return
+        with lock:
+            done["files"] += 1
+            done["bytes"] += size
+
+    total_files = 0
+    with ThreadPoolExecutor(max_workers=HDFS_WORKERS) as pool:
+        futures = []
+        stack = [root]
+        while stack:
+            d = stack.pop()
+            entries = _hdfs_list(src, d)
+            if entries is None:
+                continue
+            for e in entries:
+                p = d.rstrip("/") + "/" + e["pathSuffix"]
+                if e.get("type") == "DIRECTORY":
+                    stack.append(p)
+                else:
+                    total_files += 1
+                    futures.append(pool.submit(_cp_one, p, int(e.get("length", 0))))
+        for f in futures:                          # 等全部搬运完成
+            f.result()
+
+    out = {"ok": not fails, "files": done["files"], "bytes": done["bytes"],
+           "secs": round(time.time() - t0, 1), "src_files": total_files}
+    if fails:
+        out["failed"] = fails[:20]
+        out["failed_total"] = len(fails)
+    return out
+
+
+def _mirror_meta(r: Router, dst_node: str) -> dict:
+    """元数据也是数据：把 ddb_meta 整库镜像到 DC2 节点（catalog 切换后调用，
+    镜像的是 DC2 视角）。全量下线 DC1 时，用 DDB_META_CANDIDATES 环境变量
+    把应用锚点指到 DC2 后重启即可继续服务。"""
+    from . import config
+    from .catalog_defaults import DC2_NODES
+    uri = DC2_NODES[dst_node]["uri_host_candidates"][0]
+    cli = MongoClient(uri, serverSelectionTimeoutMS=3000)
+    try:
+        copied: dict = {}
+        for coll in ("nodes", "fragments", "stores"):
+            docs = list(r.meta[coll].find())
+            dst = cli[config.META_DB][coll]
+            dst.delete_many({})
+            if docs:
+                dst.insert_many(docs)
+            copied[coll] = len(docs)
+        return copied
+    finally:
+        cli.close()
+
+
+def migrate_dc(r: Router, target: str = "dc2",
+               hdfs_prefix: str | None = None, skip_hdfs: bool = False) -> dict:
+    """O-d：跨数据中心迁移（详见模块头注释）。幂等性：重复调用会在
+    节点映射校验处报错（片段已指向 DC2，不在 DC_NODE_MAP 里）。"""
+    from .catalog_defaults import DC2_NODES, DC_NODE_MAP, DEFAULT_STORES
+    from . import config as cfg
+    t0 = time.time()
+
+    if target != "dc2":
+        raise ValueError(f"未知目标数据中心: {target}（当前支持 dc2）")
+    node_map = dict(DC_NODE_MAP)
+
+    # 1) 节点映射校验：所有片段引用的节点都必须有 DC2 去向
+    cur_nodes = {n for f in r.fragments for n in f["nodes"]}
+    unmapped = cur_nodes - set(node_map)
+    if unmapped:
+        raise ValueError(f"有片段仍指向未映射节点 {sorted(unmapped)}；"
+                         f"请先 POST /admin/restore 复位默认分片再迁移")
+
+    # 2) DC2 节点可达性（不可达则中止，DC1 继续服务）
+    for dc2_id in sorted(set(node_map.values())):
+        profile = DC2_NODES.get(dc2_id)
+        if not profile:
+            raise ValueError(f"DC2 节点未登记: {dc2_id}")
+        cli = r._pick_primary(profile["uri_host_candidates"])
+        if cli is None:
+            raise ValueError(
+                f"DC2 节点 {dc2_id} 不可达：请先 docker compose -f "
+                f"deploy/docker-compose.dc2.yml up -d")
+        cli.close()
+
+    # 3) 逐片段拷贝（TOPO 顺序：read 的过滤依赖 user，beread 依赖 article）
+    TOPO = ["user", "article", "read", "beread", "popular_rank"]
+    tables = {f["table"] for f in r.fragments}
+    moved: dict = {}
+    for table in [t for t in TOPO if t in tables]:
+        for frag in [f for f in r.fragments if f["table"] == table]:
+            flt = _frag_flt(r, table, frag)
+            value = _frag_value(frag)
+            for src, dst in zip(frag["nodes"], [node_map[n] for n in frag["nodes"]]):
+                n = _copy(r, table, src, dst, flt)
+                if n:
+                    moved[f"{table}:{value}->{dst}"] = n
+
+    _ensure_dc_indexes(r, sorted(set(node_map.values())))
+
+    # 4) 对账（片段文档数 src vs dst；不一致 -> 中止翻转，DC1 继续服务）
+    mismatch: list[str] = []
+    for table in [t for t in TOPO if t in tables]:
+        for frag in [f for f in r.fragments if f["table"] == table]:
+            flt = _frag_flt(r, table, frag)
+            value = _frag_value(frag)
+            for src, dst in zip(frag["nodes"], [node_map[n] for n in frag["nodes"]]):
+                a = r.db(src)[table].count_documents(flt or {})
+                b = r.db(dst)[table].count_documents(flt or {})
+                if a != b:
+                    mismatch.append(f"{table}:{value} {src}={a} {dst}={b}")
+    if mismatch:
+        raise ValueError(f"对账失败，已中止切换: {mismatch}")
+
+    # 5) HDFS 文件树搬运 + 对账
+    hdfs_report: dict = {"skipped": True}
+    if not skip_hdfs:
+        stores = r.meta["stores"]
+        if stores.estimated_document_count() == 0:
+            stores.insert_many([dict(s) for s in DEFAULT_STORES])
+        src_store = dict(stores.find_one({"active": True}) or DEFAULT_STORES[0])
+        dst_doc = stores.find_one({"_id": target}) \
+            or next(s for s in DEFAULT_STORES if s["_id"] == target)
+        dst_store = dict(dst_doc)
+        hdfs_report = _copy_hdfs_tree(src_store, dst_store, hdfs_prefix or "/ddb")
+        if not hdfs_report.get("ok"):
+            raise ValueError(f"HDFS 迁移失败，已中止切换: {hdfs_report}")
+
+    # 6) 原子翻转 catalog（数据已就位并对账通过，从这里开始 DC2 服务）
+    updated: list[dict] = []
+    for frag in r.fragments:
+        f = dict(frag)
+        f["nodes"] = [node_map[n] for n in f["nodes"]]
+        updated.append(f)
+    coll = r.meta["fragments"]
+    coll.delete_many({})
+    coll.insert_many([{k: v for k, v in f.items() if k != "_id"} for f in updated])
+    for k, v in DC2_NODES.items():
+        r.meta["nodes"].update_one({"_id": k}, {"$set": dict(v)}, upsert=True)
+    for n in set(node_map):                       # DC1 节点降级为 migrated（数据保留）
+        r.meta["nodes"].update_one({"_id": n}, {"$set": {"role": "migrated"}})
+    r.meta["stores"].update_many({}, {"$set": {"active": False}})
+    r.meta["stores"].update_one({"_id": target}, {"$set": {"active": True}})
+    r.invalidate_all()                            # 查询/正文/监控立即跟随新目录
+
+    # 7) 元数据镜像到 DC2 + 清空缓存（cache-aside，从 DC2 重建）
+    meta_mirror = _mirror_meta(r, "mongo4a")
+    redis_flushed = False
+    try:
+        from redis import Redis
+        Redis.from_url(cfg.REDIS_URL, socket_timeout=2).flushdb()
+        redis_flushed = True
+    except Exception:  # noqa: BLE001
+        pass
+
+    return {"target": target, "node_map": node_map, "moved": moved,
+            "verified_fragments": sum(
+                len(f["nodes"]) for f in r.fragments),
+            "hdfs": hdfs_report, "meta_mirror": meta_mirror,
+            "redis_flushed": redis_flushed,
+            "secs": round(time.time() - t0, 1)}

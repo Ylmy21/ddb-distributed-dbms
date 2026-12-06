@@ -36,6 +36,8 @@ class Router:
         self._nodes: dict[str, MongoClient] = {}
         self._frags: list[dict] = []
         self._frags_ts: float = 0.0
+        self._store: dict = {}
+        self._store_ts: float = 0.0
         self._meta_client: MongoClient | None = None
 
     # ---- catalog（10s 缓存；读取失败沿用旧缓存，O-a 宕机期间不雪崩）----
@@ -57,6 +59,32 @@ class Router:
         except Exception:  # noqa: BLE001  catalog 暂不可达 -> 用上次缓存
             pass
         return self._frags
+
+    @property
+    def hdfs_store(self) -> dict:
+        """当前活跃的 HDFS 存储位置（数据中心维度，10s 缓存）。
+
+        O-d 迁移后 active 翻转到 dc2，正文读取/监控随之走 DC2 的
+        NameNode/DataNode，应用代码零改动。首次访问时把默认 stores
+        播种进 catalog；catalog 不可达时回退 DC1 默认值（行为与
+        迁移前完全一致）。
+        """
+        try:
+            if time.time() - self._store_ts > 10:
+                coll = self.meta["stores"]
+                if coll.estimated_document_count() == 0:
+                    from .catalog_defaults import DEFAULT_STORES
+                    coll.insert_many([dict(s) for s in DEFAULT_STORES])
+                st = coll.find_one({"active": True}) or coll.find_one({})
+                if st:
+                    self._store = dict(st)
+                    self._store_ts = time.time()
+        except Exception:  # noqa: BLE001
+            pass
+        if not self._store:
+            from .catalog_defaults import DEFAULT_STORES
+            return dict(DEFAULT_STORES[0])
+        return self._store
 
     def node_info(self, node_id: str) -> dict:
         try:
@@ -99,6 +127,7 @@ class Router:
         self._nodes.clear()
         self._meta_client = None
         self._frags_ts = 0.0
+        self._store_ts = 0.0
 
     # ---- 路由决策 ----
     def route_insert(self, table: str, doc: dict) -> list[str]:
