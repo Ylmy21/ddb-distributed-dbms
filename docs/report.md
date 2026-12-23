@@ -291,6 +291,18 @@ technology), 1 000 000 reads over a 116-day window, and 40 507 HDFS files
 | Insert throughput (`/users`, `/reads`) | 62.8 ops/s and 24.4 ops/s (sequential 100-op client, HTTP + replica-set ack) |
 | Be-Read aggregation over 1 M reads | populate-beread 200.3 s (10 000 articles); compute-ranks 22.2 s (117 daily / 18 weekly / 4 monthly periods) |
 
+A second benchmark run on the team's Windows 11 + Docker Desktop machine
+(`bench.py`, 2026-12-23 13:36, Yuan Lin) is preserved in
+`docs/evaluation-results-desktop.md`: routed 2.2 ms vs fan-out 3.0 ms; cache
+miss→hit 3.0 → 1.5 ms (2.0×) on `/articles/{aid}` and 12.8 → 2.0 ms (6.4×) on
+the join; join p50 2.0 ms; writes 418.9 / 273.1 ops/s; aggregation populate
+15.8 s + rank recompute 11.6 s. That desktop is unshared and reached without
+the container-proxy hop, so its absolute latencies are an order of magnitude
+below the KVM queue's; its dataset also carried leftover `bench-` rows
+(10 040 users / 14 619 articles / 1 000 131 reads; 10 042 articles and 142
+periods in E5) against the clean 10 000 / 14 526 / 1 000 000 used above. Both
+runs agree on the qualitative results.
+
 ### 6.3 Fault tolerance and elasticity *(measured)*
 
 | Operation | Observed |

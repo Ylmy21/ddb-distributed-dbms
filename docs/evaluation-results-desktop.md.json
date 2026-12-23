@@ -1,0 +1,126 @@
+{
+ "e1": {
+  "routed": {
+   "n": 200,
+   "mean": 2.3,
+   "p50": 2.2,
+   "p95": 2.6
+  },
+  "fanout": {
+   "n": 200,
+   "mean": 3.1,
+   "p50": 3.0,
+   "p95": 3.5
+  }
+ },
+ "e2": {
+  "articles": {
+   "round1": {
+    "hits": 0,
+    "misses": 30,
+    "hitRatePct": 0.0,
+    "latencyHit": {
+     "n": 0,
+     "mean": null,
+     "p50": NaN,
+     "p95": NaN
+    },
+    "latencyMiss": {
+     "n": 30,
+     "mean": 3.6,
+     "p50": 3.0,
+     "p95": 3.7
+    }
+   },
+   "round2": {
+    "hits": 30,
+    "misses": 0,
+    "hitRatePct": 100.0,
+    "latencyHit": {
+     "n": 30,
+     "mean": 1.6,
+     "p50": 1.5,
+     "p95": 2.0
+    },
+    "latencyMiss": {
+     "n": 0,
+     "mean": null,
+     "p50": NaN,
+     "p95": NaN
+    }
+   }
+  },
+  "userreads": {
+   "round1": {
+    "hits": 0,
+    "misses": 30,
+    "hitRatePct": 0.0,
+    "latencyHit": {
+     "n": 0,
+     "mean": null,
+     "p50": NaN,
+     "p95": NaN
+    },
+    "latencyMiss": {
+     "n": 30,
+     "mean": 20.9,
+     "p50": 12.8,
+     "p95": 52.3
+    }
+   },
+   "round2": {
+    "hits": 30,
+    "misses": 0,
+    "hitRatePct": 100.0,
+    "latencyHit": {
+     "n": 30,
+     "mean": 2.0,
+     "p50": 2.0,
+     "p95": 2.3
+    },
+    "latencyMiss": {
+     "n": 0,
+     "mean": null,
+     "p50": NaN,
+     "p95": NaN
+    }
+   }
+  }
+ },
+ "e3": {
+  "n": 100,
+  "mean": 2.0,
+  "p50": 2.0,
+  "p95": 2.3
+ },
+ "e4": {
+  "usersOps": 418.9,
+  "readsOps": 273.1,
+  "cleanup": {
+   "mongo1a": {
+    "user": 100,
+    "read": 100
+   },
+   "mongo2a": {
+    "user": 100,
+    "read": 100
+   }
+  }
+ },
+ "e5": {
+  "populate_beread": {
+   "articles": 10042,
+   "secs": 15.8,
+   "wall_secs": 15.9
+  },
+  "compute_ranks": {
+   "periods": {
+    "daily": 118,
+    "weekly": 18,
+    "monthly": 6
+   },
+   "secs": 11.6,
+   "wall_secs": 11.7
+  }
+ }
+}
