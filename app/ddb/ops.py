@@ -10,6 +10,7 @@
 
 from __future__ import annotations
 
+import os
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -22,7 +23,7 @@ from pymongo.errors import BulkWriteError
 from .router import Router
 
 BATCH = 2000
-HDFS_WORKERS = 12        # 跨栈 HDFS 复制的并发度
+HDFS_WORKERS = int(os.environ.get("DDB_HDFS_WORKERS", "12"))   # 跨栈 HDFS 复制并发度（可调）
 
 
 def _region_variants(value: str) -> list[str]:
@@ -158,6 +159,13 @@ def restore_catalog(r: Router) -> dict:
     r.meta["nodes"].insert_many([{"_id": k, **v} for k, v in DEFAULT_NODES.items()])
     r.invalidate_all()
     cleaned = rebalance(r)
+    # 回切后缓存里可能还是 DC2 侧构建的结果（如 join_node_local），清一次重建
+    try:
+        from redis import Redis
+        from . import config as cfg
+        Redis.from_url(cfg.REDIS_URL, socket_timeout=2).flushdb()
+    except Exception:  # noqa: BLE001
+        pass
     return {"restored": True, "recovered": recovered, "cleaned": cleaned.get("removed")}
 
 
@@ -390,13 +398,25 @@ def _hdfs_write(store: dict, path: str, data: bytes) -> bool:
         return False
 
 
+def _hdfs_list_retry(store: dict, path: str, attempts: int = 3) -> list[dict] | None:
+    """LISTSTATUS 带退避重试：NameNode 偶发慢响应不应让一次长迁移直接失败。"""
+    for i in range(attempts):
+        r = _hdfs_list(store, path)
+        if r is not None:
+            return r
+        if i + 1 < attempts:
+            time.sleep(1.5 * (i + 1))
+    return None
+
+
 def _copy_hdfs_tree(src: dict, dst: dict, root: str = "/ddb") -> dict:
     """把 root 子树从 src 数据中心流式复制到 dst 数据中心。
 
     遍历与拷贝流水线化：目录遍历串行推进（LISTSTATUS 很轻），
-    文件一旦被发现就提交进线程池搬运，不等全树遍历完。"""
+    文件一旦被发现就提交进线程池搬运，不等全树遍历完。任何目录列举
+    在重试后仍失败都会让本次迁移失败（不静默漏文件）。"""
     t0 = time.time()
-    root_listing = _hdfs_list(src, root)
+    root_listing = _hdfs_list_retry(src, root)
     if root_listing is None:
         return {"ok": False, "files": 0,
                 "error": (f"源 HDFS 不可达或路径不存在: {root}（若 HDFS 本身为空，"
@@ -404,6 +424,7 @@ def _copy_hdfs_tree(src: dict, dst: dict, root: str = "/ddb") -> dict:
 
     done = {"files": 0, "bytes": 0}
     fails: list[str] = []
+    failed_dirs: list[str] = []
     lock = threading.Lock()
 
     def _cp_one(path: str, size: int) -> None:
@@ -424,8 +445,10 @@ def _copy_hdfs_tree(src: dict, dst: dict, root: str = "/ddb") -> dict:
         stack = [root]
         while stack:
             d = stack.pop()
-            entries = _hdfs_list(src, d)
+            entries = _hdfs_list_retry(src, d)
             if entries is None:
+                with lock:
+                    failed_dirs.append(d)
                 continue
             for e in entries:
                 p = d.rstrip("/") + "/" + e["pathSuffix"]
@@ -437,11 +460,15 @@ def _copy_hdfs_tree(src: dict, dst: dict, root: str = "/ddb") -> dict:
         for f in futures:                          # 等全部搬运完成
             f.result()
 
-    out = {"ok": not fails, "files": done["files"], "bytes": done["bytes"],
+    out = {"ok": not fails and not failed_dirs,
+           "files": done["files"], "bytes": done["bytes"],
            "secs": round(time.time() - t0, 1), "src_files": total_files}
     if fails:
         out["failed"] = fails[:20]
         out["failed_total"] = len(fails)
+    if failed_dirs:
+        out["failed_dirs"] = failed_dirs[:20]
+        out["failed_dirs_total"] = len(failed_dirs)
     return out
 
 
@@ -497,6 +524,11 @@ def migrate_dc(r: Router, target: str = "dc2",
                 f"DC2 节点 {dc2_id} 不可达：请先 docker compose -f "
                 f"deploy/docker-compose.dc2.yml up -d")
         cli.close()
+
+    # 2b) 注册 DC2 节点档案：拷贝阶段按节点 id 取连接（r.db(dst)），翻转只改片段。
+    #     失败时节点留在注册表但没有任何片段引用，不影响 DC1 服务。
+    for k, v in DC2_NODES.items():
+        r.meta["nodes"].update_one({"_id": k}, {"$set": dict(v)}, upsert=True)
 
     # 3) 逐片段拷贝（TOPO 顺序：read 的过滤依赖 user，beread 依赖 article）
     TOPO = ["user", "article", "read", "beread", "popular_rank"]

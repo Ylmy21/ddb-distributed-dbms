@@ -6,8 +6,8 @@
   3. seed 可复现：失败时用相同 seed 重放
 
 用法:
-    D:/anaconda3/python.exe scripts/fuzz.py --ops 300 --seed 42
-    D:/anaconda3/python.exe scripts/fuzz.py --ops 300 --seed 42 --replay 187  # 只重放到第187个操作
+    python3 scripts/fuzz.py --ops 300 --seed 42
+    python3 scripts/fuzz.py --ops 300 --seed 42 --replay 187  # 只重放到第187个操作
 """
 
 from __future__ import annotations

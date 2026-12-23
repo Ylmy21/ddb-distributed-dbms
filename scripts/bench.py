@@ -8,9 +8,9 @@
 输出: docs/evaluation-results.md（Markdown 表格，直接贴进报告）
 
 用法:
-    D:/anaconda3/python.exe scripts/bench.py
-    D:/anaconda3/python.exe scripts/bench.py --n 200 --with-aggregate
-    D:/anaconda3/python.exe scripts/bench.py --out docs/evaluation-results.md
+    python3 scripts/bench.py
+    python3 scripts/bench.py --n 200 --with-aggregate
+    python3 scripts/bench.py --out docs/evaluation-results.md
 """
 
 from __future__ import annotations

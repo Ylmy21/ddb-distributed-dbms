@@ -7,8 +7,8 @@ API=http://127.0.0.1:8000
 
 probe() {
   local h u
-  h=$(curl -s --max-time 8 $API/health | D:/anaconda3/python.exe -c "import json,sys;d=json.load(sys.stdin);print(d['mongo1'].get('via') or d['mongo1'].get('ok'))" 2>/dev/null || echo ERR)
-  u=$(curl -s --max-time 8 "$API/users?region=Beijing&limit=1" | D:/anaconda3/python.exe -c "import json,sys;print(json.load(sys.stdin)['count'])" 2>/dev/null || echo ERR)
+  h=$(curl -s --max-time 8 $API/health | python3 -c "import json,sys;d=json.load(sys.stdin);print(d['mongo1'].get('via') or d['mongo1'].get('ok'))" 2>/dev/null || echo ERR)
+  u=$(curl -s --max-time 8 "$API/users?region=Beijing&limit=1" | python3 -c "import json,sys;print(json.load(sys.stdin)['count'])" 2>/dev/null || echo ERR)
   printf "  %s  DBMS1经=%-28s 查询count=%s\n" "$(date +%H:%M:%S)" "$h" "$u"
 }
 

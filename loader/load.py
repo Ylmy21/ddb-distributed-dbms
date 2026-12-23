@@ -65,8 +65,23 @@ class Buffers:
         self.flush(coll)
 
 
-def upload_article_files(a: dict, executor: ThreadPoolExecutor) -> int:
-    """把一篇文章的 正文/图片/视频 上传到 HDFS，返回成功文件数。"""
+def _put_one(local_path: str, remote_path: str) -> bool:
+    if not os.path.exists(local_path):
+        return False
+    try:
+        with open(local_path, "rb") as fh:
+            return hdfs.put(remote_path, fh.read())
+    except Exception as e:  # noqa: BLE001
+        print(f"[hdfs] put {remote_path} err: {e}")
+        return False
+
+
+def upload_article_files(a: dict, executor: ThreadPoolExecutor) -> list:
+    """把一篇文章的全部文件上传任务提交到线程池，返回 Future 列表。
+
+    不在文章内部等待上传完成——任务跨文章并发（上传延迟远大于 CPU），
+    整批结束后再统一收集结果。
+    """
     aid = a["aid"]
     local_dir = os.path.join(DATA, "articles", f"article{aid}")
     hdir = f"{HDFS_ROOT}/article{aid}"
@@ -78,16 +93,9 @@ def upload_article_files(a: dict, executor: ThreadPoolExecutor) -> int:
     if a.get("video"):
         files.append(a["video"])
 
-    def _put_one(fname: str) -> bool:
-        p = os.path.join(local_dir, fname)
-        if not os.path.exists(p):
-            return False
-        with open(p, "rb") as fh:
-            return hdfs.put(f"{hdir}/{fname}", fh.read())
-
     hdfs.mkdirs(hdir)
-    results = list(executor.map(_put_one, files))
-    return sum(1 for r in results if r)
+    return [executor.submit(_put_one, os.path.join(local_dir, fname), f"{hdir}/{fname}")
+            for fname in files]
 
 
 def load_users(limit: int | None, drop: bool) -> dict:
@@ -117,8 +125,9 @@ def load_articles(limit: int | None, drop: bool, hdfs_files: bool = True) -> dic
             c[DB]["article"].drop()
     if hdfs_files:
         hdfs.mkdirs(HDFS_ROOT)
-    pool = ThreadPoolExecutor(max_workers=8)
+    pool = ThreadPoolExecutor(max_workers=int(os.environ.get("HDFS_UPLOAD_WORKERS", "32")))
     n = uploaded = failed = 0
+    futs: list = []
     try:
         for a in read_jsonl(os.path.join(DATA, "article.dat"), limit):
             a["_id"] = a["id"]
@@ -127,15 +136,15 @@ def load_articles(limit: int | None, drop: bool, hdfs_files: bool = True) -> dic
                 b.add(node, "article", a)                     # science 双写=副本
             n += 1
             if hdfs_files:
-                ok = upload_article_files(a, pool)
-                uploaded += ok
-                failed += (len(a["image"].rstrip(',').split(',') if a.get("image") else [])
-                           + (1 if a.get("text") else 0)
-                           + (1 if a.get("video") else 0)) - ok
+                futs.extend(upload_article_files(a, pool))
             if n % BATCH == 0:
                 b.flush("article")
             if n % 200 == 0:
-                print(f"  ... {n} articles, hdfs ok={uploaded} fail={failed}", flush=True)
+                print(f"  ... {n} articles, hdfs submitted={len(futs)}", flush=True)
+        if hdfs_files:
+            results = [f.result() for f in futs]
+            uploaded = sum(1 for r in results if r)
+            failed = len(results) - uploaded
     finally:
         pool.shutdown(wait=True)
     b.drain("article")
@@ -211,11 +220,13 @@ def main() -> None:
             # 冒烟时也传前 20 篇的文章文件，验证 HDFS 链路
             pool = ThreadPoolExecutor(max_workers=8)
             cnt = 0
+            sm_futs: list = []
             for a in read_jsonl(os.path.join(DATA, "article.dat"), 20):
-                upload_article_files(a, pool)
+                sm_futs.extend(upload_article_files(a, pool))
                 cnt += 1
             pool.shutdown(wait=True)
-            print(f"[smoke ] hdfs uploaded files for {cnt} articles")
+            ok = sum(1 for f in sm_futs if f.result())
+            print(f"[smoke ] hdfs uploaded files for {cnt} articles: {ok}/{len(sm_futs)}")
         stats["read"] = load_reads(rlim, args.drop, build_uid_region())
     create_indexes()
     print(f"[total ] {time.time() - t_all:.1f}s")

@@ -30,8 +30,12 @@ plus catalog rewrites — no code changes.
 
 - Windows 10/11 with **Docker Desktop (WSL2 backend)**; move the Docker virtual
   disk off C: (Settings → Resources → Disk image location → D:); allocate
-  ~16 GB memory.
-- Python 3.11+ (the project used Anaconda at `D:/anaconda3/python.exe`).
+  ~16 GB memory. Or Linux with Docker Engine. The final acceptance run used a
+  Linux KVM container behind a Docker socket proxy (no named volumes, no host
+  port publishing, 1 GiB memory per container): services were reached through
+  local 127.0.0.1 port forwards and the DataNode JVM heap was lowered to 256 MB
+  (`HADOOP_HEAPSIZE` in the compose override) so uploads would not restart it.
+- Python 3.11+ (`python3`; the earlier Windows run used Anaconda).
 - ~40 GB free on the data drive (Docker volumes + generated dataset).
 
 ### 2.2 Bring up the data center (DC1)
@@ -54,7 +58,7 @@ printing both statuses.
 
 ```bash
 cd ..
-D:/anaconda3/python.exe scripts/check-env.py
+python3 scripts/check-env.py
 ```
 
 Checks Docker, compose services, replica sets, Redis **with the security
@@ -81,9 +85,15 @@ screenshot for the campus security audit.
 
 ## 4. Data Generation and Bulk Load
 
-1. Run the course data generator locally (10 G default; 50 G/100 G differ only
-   in the video-article ratio) — produces `user.dat`, `article.dat`,
-   `read.dat`, and `articles/article{aid}/…` files.
+0. **Synthetic generator** (used for the final run; same table shape, ~0.9 GB):
+   `scripts/gen_data.py --out /data --seed 42` writes `user.dat`, `article.dat`,
+   `read.dat` (JSONL, epoch-ms timestamps) and 40 507 files under
+   `articles/article{aid}/` (1 text + 1–5 images, 5 % videos) — 10 000 users
+   (6 024 Beijing / 3 976 Hong Kong), 10 000 articles (4 526 science), 1 M reads
+   over 116 days.
+1. Or run the course data generator locally (10 G default; 50 G/100 G differ
+   only in the video-article ratio) — produces the same three `.dat` files and
+   `articles/article{aid}/…`.
 2. Stage the data into the shared volume and load:
 
 ```bash
@@ -103,15 +113,27 @@ docker compose --profile loader run --rm loader python load.py
 
 The loader is idempotent (`--no-drop` to keep existing data): it routes rows
 per the fragment matrix (science articles double-written), uploads payloads
-to HDFS (8 workers), creates indexes, and prints a reconciliation summary
-(expected totals per node — 10/10 checks must pass on the 10 G dataset).
+to HDFS across articles with `HDFS_UPLOAD_WORKERS` threads (default 32; use 16
+on a 1 GiB container), creates indexes, and prints a reconciliation summary
+(expected totals per node — 10/10 checks must pass).
+
+If a DataNode restarts mid-load (or the container's writable layer is reset),
+the NameNode can keep file entries whose blocks are gone. `loader/repair_hdfs.py`
+compares the HDFS tree with the files implied by `article.dat` and re-uploads
+missing or truncated files (add `--all` to re-upload the whole tree):
+
+```bash
+docker compose --profile loader run --rm loader python repair_hdfs.py --dry-run
+docker compose --profile loader run --rm loader python repair_hdfs.py --all --workers 16
+docker exec namenode hdfs fsck /ddb/articles -files   # expect Status: HEALTHY
+```
 
 ## 5. Running the Application
 
 ```bash
 cd app
 pip install -r requirements.txt
-D:/anaconda3/python.exe -m uvicorn ddb.main:app --host 127.0.0.1 --port 8000
+python3 -m uvicorn ddb.main:app --host 127.0.0.1 --port 8000
 ```
 
 - Console: <http://127.0.0.1:8000/> (query tabs, popular ranking, monitoring)
@@ -181,12 +203,21 @@ bash scripts/demo-migrate-dc.sh
 HDFS_PREFIX=/ddb/articles/article1 bash scripts/demo-migrate-dc.sh
 ```
 
-Sequence: start DC2 (independent stack) → `POST /admin/migrate-dc` (copies
-every fragment with replica topology preserved, rebuilds indexes, streams the
-HDFS tree, verifies counts, then atomically flips the catalog; DC1 keeps its
-data) → queries, inserts, article-text, and monitoring are served by DC2 →
-stop both DC1 DBMS containers to prove independence → `POST /admin/restore`
-flips back in seconds → DC2 stack is torn down (`down -v`).
+Sequence: start DC2 (independent stack) → `POST /admin/migrate-dc` (registers
+the DC2 node profiles, copies every fragment with replica topology preserved,
+rebuilds indexes, streams the HDFS tree, verifies counts, then atomically
+flips the catalog; DC1 keeps its data) → queries, inserts, article-text, and
+monitoring are served by DC2 → stop both DC1 DBMS containers to prove
+independence → `POST /admin/restore` flips back in seconds → DC2 stack is torn
+down (`down -v`).
+
+On a host where restarting a container resets its writable layer (the KVM
+proxy used for the final run), do **not** stop the DC1 DBMS containers: prove
+independence by removing the DC1 port forwards, restarting the app with
+`DDB_META_CANDIDATES=mongodb://127.0.0.1:27022/?directConnection=true` (the
+mirrored catalog on DC2), and verifying that queries, joins and article text
+still succeed from DC2. Restore the forwards and the default meta candidates
+before `POST /admin/restore`.
 
 Direct API: `POST /admin/migrate-dc?skip_hdfs=true` (structured data only) or
 `?hdfs_prefix=/ddb/articles/article1` (subtree); `GET /admin/stores` shows
@@ -200,8 +231,8 @@ catalog itself is served from DC2; then `docker compose down` the DC1 stack.
 ## 8. Evaluation Benchmarks
 
 ```bash
-D:/anaconda3/python.exe scripts/bench.py                  # E1–E4 (~2 min)
-D:/anaconda3/python.exe scripts/bench.py --with-aggregate # + E5 pipelines
+python3 scripts/bench.py                  # E1–E4 (~2 min)
+python3 scripts/bench.py --with-aggregate # + E5 pipelines
 ```
 
 Writes `docs/evaluation-results.md` (+ `.json`) with routed-vs-fan-out
@@ -212,14 +243,21 @@ Runs only against the default 2-node layout and cleans its `bench-` test rows.
 ## 9. Robustness Testing
 
 ```bash
-D:/anaconda3/python.exe scripts/fuzz.py --ops 300 --seed 42
-D:/anaconda3/python.exe scripts/fuzz.py --ops 300 --seed 42 --replay 187   # replay to op #187
+python3 scripts/fuzz.py --ops 300 --seed 42
+python3 scripts/fuzz.py --ops 300 --seed 42 --replay 187   # replay to op #187
 ```
 
 Random valid/invalid API operations with independently recomputed routing
-expectations; any 5xx or invariant violation is a bug. After the three fixes
-(B1 invalid shard keys, B2 shard-key mutation, B3 spelling variants) the suite
-runs 1600 ops with zero findings.
+expectations; any 5xx or invariant violation is a bug. Fixes: B1 invalid shard
+keys, B2 shard-key mutation, B3 spelling variants, B4 half-written science
+replica when an `aid` already exists in the other category's fragment. With
+those fixed, 1600 ops (seed 42) run with zero findings.
+
+Quick endpoint conformance (needs the stack up):
+
+```bash
+python3 tests/test_api.py   # 15 checks: routing, dedup, join, replica, cache, HDFS text
+```
 
 ## 10. Teammate Access (SSH tunnel)
 
