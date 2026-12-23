@@ -267,11 +267,12 @@ into the `⬜` slots.
 | Experiment | Result |
 |---|---|
 | Full bulk load (10 G, 30 495 HDFS files) | ~30 min *(measured)*; 1 M reads inserted in 8.2 s |
-| Shard-key routed query vs fan-out (p50, limit 20) | ⬜ run E1 (expect routed ≪ fan-out) |
-| Cache-aside miss→hit (p50 speedup, `/articles/{aid}`) | ⬜ run E2 (expect 2–10×) |
-| Distributed join steady-state p50 | ⬜ run E3 |
-| Insert throughput (`/users`, `/reads`) | ⬜ run E4 |
-| Be-Read aggregation over 1 M reads | ⬜ run E5 (pipeline pushdown, ~10 s class) |
+| Shard-key routed query vs fan-out (p50, limit 20) | 2.2 ms vs 3.0 ms — routed 27% faster *(bench E1, n=200)* |
+| Cache-aside miss→hit (p50, `/articles/{aid}`) | 3.0 ms → 1.5 ms, **2.0×**; round-2 hit rate 100% *(bench E2)* |
+| Cache-aside on distributed join (`/userreads/{uid}`) | 12.8 ms → 2.0 ms, **6.4×** *(bench E2)* |
+| Distributed join steady-state p50 | 2.0 ms (p95 2.3 ms, n=100, warm cache) *(bench E3)* |
+| Insert throughput (`/users`, `/reads`) | 418.9 / 273.1 ops/s *(bench E4, n=200)* |
+| Be-Read aggregation over 1 M reads | 15.8 s for 10 042 articles (pipeline pushdown, 2 nodes) *(bench E5)*; Top-K ranks (118 daily + 18 weekly + 6 monthly periods) recomputed in 11.6 s |
 
 ### 6.3 Fault tolerance and elasticity *(measured)*
 
