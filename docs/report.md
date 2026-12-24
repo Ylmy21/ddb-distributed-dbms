@@ -169,8 +169,8 @@ at every comparison — a real bug class our fuzzer found (Section 6.5).
 ### 4.3 Bulk loading and aggregation pushdown
 
 The loader streams `.dat` JSONL, buffers 2 000 documents per node-table pair,
-double-writes replicas, uploads article payloads into HDFS with 8 parallel
-workers, and creates the access-path indexes (`user.region/uid`,
+double-writes replicas, uploads article payloads into HDFS with configurable parallel workers (default
+32; 16 on the 1 GiB KVM container), and creates the access-path indexes (`user.region/uid`,
 `article.category/aid`, `read.(uid,aid)`). Post-load reconciliation compares
 per-fragment counts on every node against expected values (10 checks). Be-Read
 and Popular-Rank are **not** moved to the app: MongoDB aggregation pipelines
@@ -244,7 +244,7 @@ fragment allocation matrix itself — the same catalog the router uses.
   Redis-exposure incident.
 - **Robustness.** `scripts/fuzz.py` drives the API with random valid/invalid
   operations and independently recomputed expected routing (it does not import
-  system code) — three real bug classes were found and fixed this way.
+  system code) — four real bug classes (B1–B4, Section 6.5) were found and fixed this way.
 
 ## 6. Evaluation
 
