@@ -2,7 +2,7 @@
 
 用 Docker 编排的"数据中心"：应用层自实现分片路由，MongoDB×2（各带热备副本集）存结构化数据，HDFS 存文章正文/图片/视频，Redis 做热点缓存，FastAPI 提供 REST API 与监控面板；另有一套完全隔离的**数据中心2（DC2）**栈用于 O-d 跨中心迁移演示。
 
-**交付物**：代码（本仓库）· [研究报告](docs/report.md) · [操作手册](docs/manual.md) · [评估实验数据](docs/evaluation-results.md)（运行 bench 生成）
+**交付物**：代码（本仓库）· [研究报告](docs/report.md) · [操作手册](docs/manual.md) · [评估实验数据](docs/evaluation-results.md) · [验收 PPT](docs/final-acceptance.pptx) · [本轮实测记录](docs/run-2026-12-23.md)
 
 ## 目录结构
 
@@ -15,7 +15,7 @@ tests/     本地单元测试（HDFS 跨栈复制 / migrate_dc 全流程，无�
 docs/      报告与手册
 ```
 
-数据与生成器在仓库外：`D:\dbms\generator\`（10G 数据由其产出）。
+课程给的 10G 生成器在仓库外；仓库里另带一个同表结构的合成生成器 `scripts/gen_data.py`（10K 用户 / 10K 文章 / 1M 阅读 / 40 507 个 HDFS 文件，seed 固定可复现），最终验收的数字就是用它跑的。
 
 ## 快速启动
 
@@ -52,7 +52,7 @@ cd app && pip install -r requirements.txt && uvicorn ddb.main:app --reload
 | O-a 热备容错 | `bash scripts/demo-failover.sh` | kill 主节点，副本集自动切主，中间件重选连接（实测恢复约 10s） |
 | O-c 摘除节点 | `bash scripts/demo-drop-node.sh` | 独占片段迁移 + 目录更新，查询不中断（44 万文档 10.8s） |
 | O-b 扩容 | `bash scripts/demo-expand.sh` | DBMS3 加入接管片段（0.9s），写读自动跟随 |
-| O-d 跨中心迁移 | `bash scripts/demo-migrate-dc.sh` | DC2 独立栈上线 → 片段+HDFS 文件树迁移 → 对账 → 目录原子翻转；关 DC1 仍可查，restore 秒级回切 |
+| O-d 跨中心迁移 | `bash scripts/demo-migrate-dc.sh` | DC2 独立栈上线 → 片段+HDFS 文件树迁移 → 对账 → 目录原子翻转；DC1 断连仍可查（KVM 环境用撤端口转发模拟，见手册 7.4），restore 秒级回切 |
 
 快速演示 O-d（只搬一篇文章的 HDFS 文件）：`HDFS_PREFIX=/ddb/articles/article1 bash scripts/demo-migrate-dc.sh`
 
@@ -66,9 +66,12 @@ docker compose -f deploy/docker-compose.dc2.yml down -v  # 下线并清数据
 ## 评估与测试
 
 ```bash
-D:/anaconda3/python.exe scripts/bench.py                  # M6 评估实验（E1~E4）→ docs/evaluation-results.md
-D:/anaconda3/python.exe scripts/bench.py --with-aggregate # 含 E5 聚合管道计时
-D:/anaconda3/python.exe scripts/fuzz.py --ops 300 --seed 42   # 健壮性 fuzz（修后 1600 ops 零 bug）
+python3 scripts/bench.py                  # M6 评估实验（E1~E4）→ docs/evaluation-results.md
+python3 scripts/bench.py --with-aggregate # 含 E5 聚合管道计时
+python3 scripts/fuzz.py --ops 300 --seed 42   # 健壮性 fuzz（seed 42 跑 1600 ops 零 bug）
+python3 tests/test_api.py                     # 接口/路由一致性 15 项检查（需栈在跑）
+python3 scripts/gen_data.py --out /data --seed 42       # 合成数据集（约 0.9 GB，40 507 个文章文件）
+python3 scripts/make_ppt.py                              # 重新生成验收 PPT 与图表
 python3 tests/test_hdfs_migration.py                      # 跨栈 HDFS 复制单元测试（无需起栈）
 python3 tests/test_migrate_dc.py                          # migrate_dc 全流程单元测试（内存目录）
 ```

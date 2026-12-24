@@ -1,35 +1,35 @@
 {
  "e1": {
   "routed": {
-   "n": 200,
-   "mean": 2.3,
-   "p50": 2.2,
-   "p95": 2.6
+   "n": 100,
+   "mean": 52.5,
+   "p50": 59.9,
+   "p95": 63.7
   },
   "fanout": {
-   "n": 200,
-   "mean": 3.1,
-   "p50": 3.0,
-   "p95": 3.5
+   "n": 100,
+   "mean": 70.9,
+   "p50": 72.0,
+   "p95": 123.1
   }
  },
  "e2": {
   "articles": {
    "round1": {
-    "hits": 0,
-    "misses": 30,
-    "hitRatePct": 0.0,
+    "hits": 1,
+    "misses": 29,
+    "hitRatePct": 3.3,
     "latencyHit": {
-     "n": 0,
-     "mean": null,
-     "p50": NaN,
-     "p95": NaN
+     "n": 1,
+     "mean": 12.4,
+     "p50": 12.4,
+     "p95": 12.4
     },
     "latencyMiss": {
-     "n": 30,
-     "mean": 3.6,
-     "p50": 3.0,
-     "p95": 3.7
+     "n": 29,
+     "mean": 47.5,
+     "p50": 39.1,
+     "p95": 76.0
     }
    },
    "round2": {
@@ -38,9 +38,9 @@
     "hitRatePct": 100.0,
     "latencyHit": {
      "n": 30,
-     "mean": 1.6,
-     "p50": 1.5,
-     "p95": 2.0
+     "mean": 12.4,
+     "p50": 12.3,
+     "p95": 12.9
     },
     "latencyMiss": {
      "n": 0,
@@ -63,9 +63,9 @@
     },
     "latencyMiss": {
      "n": 30,
-     "mean": 20.9,
-     "p50": 12.8,
-     "p95": 52.3
+     "mean": 120.6,
+     "p50": 106.4,
+     "p95": 152.4
     }
    },
    "round2": {
@@ -74,9 +74,9 @@
     "hitRatePct": 100.0,
     "latencyHit": {
      "n": 30,
-     "mean": 2.0,
-     "p50": 2.0,
-     "p95": 2.3
+     "mean": 58.1,
+     "p50": 59.9,
+     "p95": 60.8
     },
     "latencyMiss": {
      "n": 0,
@@ -89,38 +89,38 @@
  },
  "e3": {
   "n": 100,
-  "mean": 2.0,
-  "p50": 2.0,
-  "p95": 2.3
+  "mean": 57.7,
+  "p50": 60.0,
+  "p95": 67.6
  },
  "e4": {
-  "usersOps": 418.9,
-  "readsOps": 273.1,
+  "usersOps": 62.8,
+  "readsOps": 24.4,
   "cleanup": {
    "mongo1a": {
-    "user": 100,
-    "read": 100
+    "user": 50,
+    "read": 50
    },
    "mongo2a": {
-    "user": 100,
-    "read": 100
+    "user": 50,
+    "read": 50
    }
   }
  },
  "e5": {
   "populate_beread": {
-   "articles": 10042,
-   "secs": 15.8,
-   "wall_secs": 15.9
+   "articles": 10000,
+   "secs": 200.2,
+   "wall_secs": 200.3
   },
   "compute_ranks": {
    "periods": {
-    "daily": 118,
+    "daily": 117,
     "weekly": 18,
-    "monthly": 6
+    "monthly": 4
    },
-   "secs": 11.6,
-   "wall_secs": 11.7
+   "secs": 22.2,
+   "wall_secs": 22.2
   }
  }
 }

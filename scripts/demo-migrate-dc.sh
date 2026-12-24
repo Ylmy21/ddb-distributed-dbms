@@ -9,7 +9,7 @@ API=http://127.0.0.1:8000
 DC2=deploy/docker-compose.dc2.yml
 
 show_stats() {
-  curl -s --max-time 30 $API/stats | D:/anaconda3/python.exe -c "
+  curl -s --max-time 30 $API/stats | python3 -c "
 import json,sys; d=json.load(sys.stdin)
 print('    totals:', d['totals'])
 for n in d['nodes']: print('   ', n['label'], n['node'], n['collections'])" 2>/dev/null || echo "    stats ERR"
@@ -30,7 +30,7 @@ done
 echo "=== [3] 执行跨中心迁移：片段拷贝 + HDFS 文件树搬运 + 对账 + 目录翻转 ==="
 EXTRA=""
 [ -n "${HDFS_PREFIX:-}" ] && EXTRA="?hdfs_prefix=${HDFS_PREFIX}"
-curl -s --max-time 3600 -X POST "$API/admin/migrate-dc${EXTRA}" | D:/anaconda3/python.exe -c "
+curl -s --max-time 3600 -X POST "$API/admin/migrate-dc${EXTRA}" | python3 -c "
 import json,sys; d=json.load(sys.stdin)
 if 'detail' in d: print('    迁移失败:', d['detail']); sys.exit(1)
 print('    node_map:', json.dumps(d.get('node_map', {})))
@@ -43,30 +43,35 @@ print('    总用时:', d.get('secs'), 's')" 2>/dev/null || echo "    migrate-dc
 
 echo "=== [4] 迁移后：查询/写入/正文读取全部由 DC2 服务 ==="
 show_stats
-curl -s --max-time 20 "$API/users?region=Beijing&limit=2" | D:/anaconda3/python.exe -c "
+curl -s --max-time 20 "$API/users?region=Beijing&limit=2" | python3 -c "
 import json,sys; d=json.load(sys.stdin); print('    /users?region=Beijing -> nodes =', d['nodes'], 'count =', d['count'])" 2>/dev/null
-AID=$(curl -s --max-time 20 "$API/articles?limit=1" | D:/anaconda3/python.exe -c "import json,sys; print(json.load(sys.stdin)['data'][0]['aid'])" 2>/dev/null)
-curl -s --max-time 30 "$API/articles/$AID/text" | D:/anaconda3/python.exe -c "
+AID=$(curl -s --max-time 20 "$API/articles?limit=1" | python3 -c "import json,sys; print(json.load(sys.stdin)['data'][0]['aid'])" 2>/dev/null)
+curl -s --max-time 30 "$API/articles/$AID/text" | python3 -c "
 import json,sys; d=json.load(sys.stdin); print('    /articles/$AID/text 从 DC2 的 HDFS 读回，前60字:', d['text'][:60].replace(chr(10),' '))" 2>/dev/null
-curl -s --max-time 20 "$API/admin/stores" | D:/anaconda3/python.exe -c "
+curl -s --max-time 20 "$API/admin/stores" | python3 -c "
 import json,sys; d=json.load(sys.stdin); print('    活跃 HDFS 存储 ->', d['active'].get('_id'), d['active'].get('webhdfs'))" 2>/dev/null
 
 echo "=== [5] 物理验证：关掉 DC1 的两个 DBMS，已迁移的系统依然可查询 ==="
-docker stop mongo1a mongo2a >/dev/null && echo "    docker stop mongo1a mongo2a 完成"
-for i in 1 2 3 4 5; do
-  sleep 2
-  C=$(curl -s --max-time 15 "$API/users?limit=2" | D:/anaconda3/python.exe -c "import json,sys; print(json.load(sys.stdin)['count'])" 2>/dev/null || echo ERR)
-  printf "    %ss 后 /users fan-out count = %s\n" "$((i*2))" "$C"
-done
-docker start mongo1a mongo2a >/dev/null && echo "    docker start mongo1a mongo2a（DC1 复位为 migrated 备用）"
+if [ "${SKIP_STOP:-0}" = "1" ]; then
+  echo "    跳过（SKIP_STOP=1）：当前环境下停容器会重置可写层并丢数据；"
+  echo "    改为撤掉 DC1 端口转发 + 让应用读 DC2 镜像目录（见 docs/manual.md 7.4）"
+else
+  docker stop mongo1a mongo2a >/dev/null && echo "    docker stop mongo1a mongo2a 完成"
+  for i in 1 2 3 4 5; do
+    sleep 2
+    C=$(curl -s --max-time 15 "$API/users?limit=2" | python3 -c "import json,sys; print(json.load(sys.stdin)['count'])" 2>/dev/null || echo ERR)
+    printf "    %ss 后 /users fan-out count = %s\n" "$((i*2))" "$C"
+  done
+  docker start mongo1a mongo2a >/dev/null && echo "    docker start mongo1a mongo2a（DC1 复位为 migrated 备用）"
+fi
 
 echo "=== [6] 回切：目录翻转回 DC1（拷贝语义，数据本就保留，秒级）==="
-curl -s --max-time 600 -X POST $API/admin/restore | D:/anaconda3/python.exe -c "
+curl -s --max-time 600 -X POST $API/admin/restore | python3 -c "
 import json,sys; d=json.load(sys.stdin)
 print('    recovered:', json.dumps(d.get('recovered', {}), ensure_ascii=False))
 print('    cleaned:', json.dumps(d.get('cleaned', {}), ensure_ascii=False))" 2>/dev/null
 show_stats
-curl -s --max-time 20 "$API/admin/stores" | D:/anaconda3/python.exe -c "
+curl -s --max-time 20 "$API/admin/stores" | python3 -c "
 import json,sys; d=json.load(sys.stdin); print('    活跃 HDFS 存储 ->', d['active'].get('_id'), d['active'].get('webhdfs'))" 2>/dev/null
 
 echo "=== [7] 关闭数据中心2（卷一并删除，可反复演示）==="

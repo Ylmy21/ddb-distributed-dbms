@@ -203,10 +203,20 @@ def insert_article(body: dict):
            "timestamp": body.get("timestamp", "0")}
     doc["_id"] = doc["id"]
     nodes = r.route_insert("article", doc)   # science -> 双节点副本
+    # 先在所有 article 节点查重（另一类别片段里可能已有同 aid/id），
+    # 否则双写时第二个节点撞唯一键会留下"只写了一半"的副本（fuzz 抓出的 B4）
+    clash = [n for n in r.scan_nodes("article")
+             if r.db(n)["article"].find_one({"$or": [{"_id": doc["id"]}, {"aid": aid}]})]
+    if clash:
+        raise HTTPException(409, f"id/aid 已存在: {doc['id']}（节点 {','.join(clash)}）")
+    written: list[str] = []
     for n in nodes:
         try:
             r.db(n)["article"].insert_one(doc)
+            written.append(n)
         except DuplicateKeyError:
+            for w in written:                     # 撤销已写入的副本，避免半写
+                r.db(w)["article"].delete_one({"_id": doc["_id"]})
             raise HTTPException(409, f"id/aid 已存在: {doc['id']}")
     return {"inserted": 1, "aid": aid, "nodes": nodes,
             "replica": len(nodes) > 1}
