@@ -2,7 +2,7 @@
 
 用 Docker 编排的"数据中心"：应用层自实现分片路由，MongoDB×2（各带热备副本集）存结构化数据，HDFS 存文章正文/图片/视频，Redis 做热点缓存，FastAPI 提供 REST API 与监控面板；另有一套完全隔离的**数据中心2（DC2）**栈用于 O-d 跨中心迁移演示。
 
-**交付物**：代码（本仓库）· [研究报告](docs/report.md) · [操作手册](docs/manual.md) · [评估实验数据](docs/evaluation-results.md) · [验收 PPT](docs/final-acceptance.pptx) · [本轮实测记录](docs/run-2026-12-23.md)
+**交付物**：代码（本仓库）· [研究报告](docs/report.md) · [操作手册](docs/manual.md) · [评估实验数据](docs/evaluation-results.md) · [验收 PPT](docs/final-acceptance.pptx) · [六步实机演示视频](docs/demo-live.mp4) · [本轮实测记录](docs/run-2026-12-23.md)
 
 ## 目录结构
 
