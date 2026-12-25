@@ -1,4 +1,4 @@
-"""生成课程最终汇报 PPT（docs/final-acceptance.pptx）及配套图表（docs/ppt-assets/）。
+"""生成分布式数据库课程大作业汇报 PPT（docs/final-acceptance.pptx）及配套图表。
 
 用法：python3 scripts/make_ppt.py
 依赖：python-pptx、matplotlib、numpy、Pillow。
@@ -32,25 +32,23 @@ ASSETS = os.path.join(ROOT, "docs", "ppt-assets")
 DEMO_MP4 = os.path.join(ROOT, "docs", "demo-live.mp4")
 OUT = os.path.join(ROOT, "docs", "final-acceptance.pptx")
 
-# Typography & restrained academic-engineering palette
 FONT = "Microsoft YaHei"
 CODE_FONT = "Consolas"
 
-INK = RGBColor(0x0F, 0x17, 0x2A)       # Deep slate ink
-SLATE = RGBColor(0x33, 0x41, 0x55)     # Secondary body text
-MUTED = RGBColor(0x64, 0x74, 0x8B)     # Captions / footers
-NAVY = RGBColor(0x1E, 0x3A, 0x5F)      # Structural primary
-BLUE = RGBColor(0x25, 0x63, 0xEB)      # Primary accent
-TEAL = RGBColor(0x0D, 0x94, 0x88)      # Secondary accent
-GREEN = RGBColor(0x05, 0x96, 0x69)     # Success / hit / pass
-AMBER = RGBColor(0xD9, 0x77, 0x06)     # Warning / highlight
-BORDER = RGBColor(0xE2, 0xE8, 0xF0)    # Hairline divider
-BG_SOFT = RGBColor(0xF8, 0xFA, 0xFC)   # Subtle structural tint
+INK = RGBColor(0x0F, 0x17, 0x2A)
+SLATE = RGBColor(0x33, 0x41, 0x55)
+MUTED = RGBColor(0x64, 0x74, 0x8B)
+NAVY = RGBColor(0x1E, 0x3A, 0x5F)
+BLUE = RGBColor(0x25, 0x63, 0xEB)
+TEAL = RGBColor(0x0D, 0x94, 0x88)
+GREEN = RGBColor(0x05, 0x96, 0x69)
+AMBER = RGBColor(0xD9, 0x77, 0x06)
+BORDER = RGBColor(0xE2, 0xE8, 0xF0)
+BG_SOFT = RGBColor(0xF8, 0xFA, 0xFC)
 BG_BLUE = RGBColor(0xEF, 0xF6, 0xFF)
 BG_DARK = RGBColor(0x0F, 0x17, 0x2A)
 WHITE = RGBColor(0xFF, 0xFF, 0xFF)
 
-# Hex palette for matplotlib
 H_INK = "#0F172A"
 H_SLATE = "#475569"
 H_LINE = "#CBD5E1"
@@ -67,7 +65,7 @@ H_CORAL = "#E11D48"
 
 
 # =====================================================================
-# Part 1: Publication-grade diagrams & charts (Matplotlib, 260 DPI)
+# Part 1: 清晰直观的示意图与实验图表
 # =====================================================================
 
 def _setup_mpl_fonts() -> None:
@@ -115,20 +113,20 @@ def make_figures() -> dict[str, str]:
     os.makedirs(ASSETS, exist_ok=True)
     out: dict[str, str] = {}
 
-    # 1. ER + Sharding Map
+    # 1. 五表 ER 与分片落点图
     fig, ax = plt.subplots(figsize=(8.2, 5.15))
     ax.set_xlim(0, 10)
     ax.set_ylim(0, 6.4)
     ax.axis("off")
-    ax.text(0.15, 6.18, "逻辑关系模型（5 张结构化表 + HDFS 非结构化）", fontsize=10.5, fontweight="bold", color=H_SLATE)
-    ax.text(6.65, 6.18, "物理存储落点", fontsize=10.5, fontweight="bold", color=H_SLATE)
+    ax.text(0.15, 6.18, "5 张结构化表（对应题目 Fig. 2）", fontsize=10.5, fontweight="bold", color=H_SLATE)
+    ax.text(6.65, 6.18, "实际存放位置", fontsize=10.5, fontweight="bold", color=H_SLATE)
 
     tables = [
-        (0.15, 4.75, 2.75, 1.15, "User", "分片键: region", "10,000 行  (BJ 6,024 / HK 3,976)", H_NAVY),
-        (3.30, 4.75, 2.75, 1.15, "Article", "分片键: category", "10,000 篇  (Sci 4,526 / Tech 5,474)", H_BLUE),
-        (0.15, 3.05, 2.75, 1.15, "Read", "随 User.region 分片", "1,000,000 条  (BJ 574K / HK 426K)", H_NAVY),
-        (3.30, 3.05, 2.75, 1.15, "Be-Read", "随 Article.category", "10,000 篇聚合  (由 Read 下推计算)", H_TEAL),
-        (1.70, 1.35, 3.20, 1.15, "Popular-Rank", "分片键: temporalGranularity", "139 期 Top-5 (日117 / 周18 / 月4)", H_AMBER),
+        (0.15, 4.75, 2.75, 1.15, "User", "按 region 分片", "10,000 行  (BJ 6,024 / HK 3,976)", H_NAVY),
+        (3.30, 4.75, 2.75, 1.15, "Article", "按 category 分片", "10,000 篇  (Sci 4,526 / Tech 5,474)", H_BLUE),
+        (0.15, 3.05, 2.75, 1.15, "Read", "随 User 的 region 分片", "1,000,000 条  (BJ 574K / HK 426K)", H_NAVY),
+        (3.30, 3.05, 2.75, 1.15, "Be-Read", "随 Article 的 category", "10,000 条  (由 Read 聚合计算)", H_TEAL),
+        (1.70, 1.35, 3.20, 1.15, "Popular-Rank", "按 temporalGranularity", "139 期 Top-5 (日117 / 周18 / 月4)", H_AMBER),
     ]
     for x, y, w, h, name, ktxt, mtxt, acc in tables:
         _rbox(ax, x, y, w, h, fc="#FFFFFF", ec=H_LINE, lw=1.2, r=0.10)
@@ -138,7 +136,7 @@ def make_figures() -> dict[str, str]:
         ax.text(x + 0.24, y + 0.24, mtxt, fontsize=8.0, color=H_SLATE, va="center")
 
     _arr(ax, 1.52, 4.75, 1.52, 4.20, color=H_NAVY, lw=1.3)
-    ax.text(1.62, 4.46, "uid 同片", fontsize=7.8, color=H_NAVY, fontweight="bold")
+    ax.text(1.62, 4.46, "uid 同节点", fontsize=7.8, color=H_NAVY, fontweight="bold")
     _arr(ax, 2.90, 3.62, 3.30, 3.62, color=H_TEAL, lw=1.3)
     _arr(ax, 4.67, 4.75, 4.67, 4.20, color=H_BLUE, lw=1.2, style="<->")
     _arr(ax, 4.67, 3.05, 3.80, 2.50, color=H_AMBER, lw=1.3, rad=-0.12)
@@ -159,10 +157,10 @@ def make_figures() -> dict[str, str]:
     ax.text(6.85, 2.30, "• Popular-Rank: weekly + monthly (22)", fontsize=8.4, color=H_INK)
 
     _rbox(ax, 6.65, 0.35, 3.20, 1.40, fc=H_BG_GREEN, ec=H_GREEN, lw=1.5, r=0.12)
-    ax.text(6.85, 1.46, "Hadoop HDFS  (非结构化载荷)", fontsize=10.2, fontweight="bold", color=H_GREEN, va="center")
-    ax.text(6.85, 1.06, "• 正文 text.txt (每篇 1 份)", fontsize=8.4, color=H_INK)
-    ax.text(6.85, 0.78, "• 图片 img*.jpg (每篇 1–5 张)", fontsize=8.4, color=H_INK)
-    ax.text(6.85, 0.50, "• 视频 video.mp4 (5% 文章) · 40,507 文件", fontsize=8.4, color=H_INK)
+    ax.text(6.85, 1.46, "Hadoop HDFS  (非结构化文件)", fontsize=10.2, fontweight="bold", color=H_GREEN, va="center")
+    ax.text(6.85, 1.06, "• 正文 text.txt（每篇 1 个）", fontsize=8.4, color=H_INK)
+    ax.text(6.85, 0.78, "• 图片 img*.jpg（每篇 1–5 张）", fontsize=8.4, color=H_INK)
+    ax.text(6.85, 0.50, "• 视频 video.mp4（5% 文章）· 40,507 文件", fontsize=8.4, color=H_INK)
 
     _arr(ax, 6.08, 5.42, 6.62, 5.42, color=H_BLUE, lw=1.4)
     _arr(ax, 6.08, 5.02, 6.62, 3.60, color=H_BLUE, lw=1.3, ls="--", rad=-0.08)
@@ -173,7 +171,7 @@ def make_figures() -> dict[str, str]:
     ax.text(6.36, 2.02, "w/m", fontsize=7.4, color=H_AMBER, fontweight="bold", ha="center")
 
     _rbox(ax, 0.15, 0.35, 6.10, 0.68, fc=H_BG_SOFT, ec=H_LINE, lw=1.0, r=0.08)
-    ax.text(0.32, 0.69, "非结构化解耦：Article 表仅保存文件名与 hdfsDir，大对象统一经 WebHDFS 落盘", fontsize=8.8, color=H_INK, va="center")
+    ax.text(0.32, 0.69, "Article 表里只存文件名和 HDFS 路径，正文、图片、视频文件统一存在 HDFS", fontsize=8.8, color=H_INK, va="center")
     _arr(ax, 6.26, 0.69, 6.62, 0.85, color=H_GREEN, lw=1.4)
 
     out["er"] = os.path.join(ASSETS, "fig-er-sharding.png")
@@ -181,72 +179,72 @@ def make_figures() -> dict[str, str]:
     fig.savefig(out["er"], dpi=260, facecolor="white")
     plt.close(fig)
 
-    # 2. Architecture
+    # 2. 系统架构图（对应题目 Fig. 1）
     fig, ax = plt.subplots(figsize=(12.2, 4.35))
     ax.set_xlim(0, 14)
     ax.set_ylim(0, 5.0)
     ax.axis("off")
 
     _rbox(ax, 5.75, 0.25, 4.95, 4.50, fc="#F8FAFC", ec="#94A3B8", lw=1.3, r=0.14, zorder=1)
-    ax.text(5.95, 4.52, "DATA CENTER 1  (主数据中心 · Docker Compose)", fontsize=9.5, fontweight="bold", color=H_NAVY)
+    ax.text(5.95, 4.52, "数据中心 1 · DC1（Docker Compose 主栈）", fontsize=9.5, fontweight="bold", color=H_NAVY)
     _rbox(ax, 11.15, 0.25, 2.70, 4.50, fc="#F0FDFA", ec=H_TEAL, lw=1.3, r=0.14, ls="--", zorder=1)
-    ax.text(11.32, 4.52, "DATA CENTER 2 (O-d)", fontsize=9.5, fontweight="bold", color=H_TEAL)
+    ax.text(11.32, 4.52, "数据中心 2 · DC2 (O-d)", fontsize=9.5, fontweight="bold", color=H_TEAL)
 
     _rbox(ax, 0.15, 1.75, 1.75, 1.75, fc="#FFFFFF", ec=H_NAVY, lw=1.4, r=0.12)
-    ax.text(1.025, 3.16, "客户端 / 控制台", fontsize=10, fontweight="bold", color=H_NAVY, ha="center")
-    ax.text(1.025, 2.68, "Web 查询控制台", fontsize=8.4, color=H_INK, ha="center")
-    ax.text(1.025, 2.36, "实时监控面板", fontsize=8.4, color=H_INK, ha="center")
-    ax.text(1.025, 2.04, "Swagger / CLI", fontsize=8.4, color=H_SLATE, ha="center")
+    ax.text(1.025, 3.16, "前端 / 客户端", fontsize=10, fontweight="bold", color=H_NAVY, ha="center")
+    ax.text(1.025, 2.68, "Web 查询界面", fontsize=8.4, color=H_INK, ha="center")
+    ax.text(1.025, 2.36, "实时监控页面", fontsize=8.4, color=H_INK, ha="center")
+    ax.text(1.025, 2.04, "Swagger / curl", fontsize=8.4, color=H_SLATE, ha="center")
 
     _rbox(ax, 2.35, 1.85, 2.95, 2.85, fc=H_BG_TINT, ec=H_BLUE, lw=1.6, r=0.14)
-    ax.text(3.825, 4.38, "FastAPI 应用与路由层 (APP)", fontsize=10.5, fontweight="bold", color=H_BLUE, ha="center")
+    ax.text(3.825, 4.38, "FastAPI 应用层 (APP)", fontsize=10.5, fontweight="bold", color=H_BLUE, ha="center")
     for idx, line in enumerate([
-        "• 目录驱动分片路由 (定向 / Fan-out 去重)",
-        "• 分布式三表 Join (User⋈Read⋈Article)",
-        "• MongoDB 聚合下推 (Be-Read / Top-5)",
-        "• WebHDFS 307 代理读写非结构化文件",
-        "• 2s 后台监控采样线程 (15 min 环形缓冲)",
-        "• 弹性运维控制面 (O-b / O-c / O-d)",
+        "• 分片路由（按条件直查 / 无条件汇总去重）",
+        "• 三表联合查询（User⋈Read⋈Article）",
+        "• Be-Read 与 Top-5 热门榜计算",
+        "• 通过 WebHDFS 读写正文与媒体文件",
+        "• 后台定时采样监控（每 2 秒更新）",
+        "• 运维接口（扩容 / 摘除 / 跨中心迁移）",
     ]):
-        ax.text(2.52, 3.92 - idx * 0.36, line, fontsize=8.2, color=H_INK, va="center")
+        ax.text(2.50, 3.92 - idx * 0.36, line, fontsize=8.2, color=H_INK, va="center")
 
     _rbox(ax, 2.35, 0.30, 1.42, 1.15, fc=H_BG_AMBER, ec=H_AMBER, lw=1.4, r=0.10)
     ax.text(3.06, 1.16, "ddb_meta 目录", fontsize=9.2, fontweight="bold", color=H_AMBER, ha="center")
     ax.text(3.06, 0.80, "nodes · fragments", fontsize=7.9, color=H_INK, ha="center")
-    ax.text(3.06, 0.52, "stores (寄宿 rs0)", fontsize=7.7, color=H_SLATE, ha="center")
+    ax.text(3.06, 0.52, "stores (存在 rs0)", fontsize=7.7, color=H_SLATE, ha="center")
 
     _rbox(ax, 3.88, 0.30, 1.42, 1.15, fc="#FFFFFF", ec=H_CORAL, lw=1.4, r=0.10)
-    ax.text(4.59, 1.16, "Redis 7 缓存", fontsize=9.2, fontweight="bold", color=H_CORAL, ha="center")
-    ax.text(4.59, 0.80, "Cache-Aside", fontsize=7.9, color=H_INK, ha="center")
-    ax.text(4.59, 0.52, "requirepass 鉴权", fontsize=7.7, color=H_SLATE, ha="center")
+    ax.text(4.59, 1.16, "Redis 缓存", fontsize=9.2, fontweight="bold", color=H_CORAL, ha="center")
+    ax.text(4.59, 0.80, "热点查询缓存", fontsize=7.9, color=H_INK, ha="center")
+    ax.text(4.59, 0.52, "已开密码认证", fontsize=7.7, color=H_SLATE, ha="center")
 
     for x, y, w, h, t, b, fc, ec in [
-        (5.95, 3.35, 2.55, 0.92, "DBMS1 · rs0 (Primary)", "BJ 用户/读 · science副本 · daily", "#FFFFFF", H_NAVY),
-        (5.95, 2.30, 2.55, 0.92, "DBMS2 · rs1 (Primary)", "HK 用户/读 · 全部文章 · 周/月榜", "#FFFFFF", H_NAVY),
-        (5.95, 1.32, 2.55, 0.84, "DBMS3 · mongo3a (O-b)", "弹性扩容节点，接管 technology", H_BG_SOFT, H_SLATE),
-        (5.95, 0.40, 4.55, 0.78, "Hadoop HDFS · DC1 (NameNode :50070 + DataNode :50075)", "文章正文 text.txt · 图片 1–5 张 · 视频 5%  (40,507 文件)", H_BG_GREEN, H_GREEN),
+        (5.95, 3.35, 2.55, 0.92, "DBMS1 · rs0 (主节点)", "BJ 用户/读 · science副本 · daily", "#FFFFFF", H_NAVY),
+        (5.95, 2.30, 2.55, 0.92, "DBMS2 · rs1 (主节点)", "HK 用户/读 · 全部文章 · 周/月榜", "#FFFFFF", H_NAVY),
+        (5.95, 1.32, 2.55, 0.84, "DBMS3 · mongo3a (扩容)", "选做 (b) 加入节点，接管 technology", H_BG_SOFT, H_SLATE),
+        (5.95, 0.40, 4.55, 0.78, "Hadoop HDFS · DC1 (NameNode :50070 + DataNode :50075)", "存文章正文 text.txt、图片 1–5 张、视频 5%（40,507 文件）", H_BG_GREEN, H_GREEN),
     ]:
         _rbox(ax, x, y, w, h, fc=fc, ec=ec, lw=1.3, r=0.10)
         ax.text(x + 0.14, y + h - 0.28, t, fontsize=8.8, fontweight="bold", color=ec, va="center")
         ax.text(x + 0.14, y + 0.24, b, fontsize=7.8, color=H_INK, va="center")
 
     _rbox(ax, 8.72, 2.30, 1.78, 1.97, fc="#EFF6FF", ec=H_BLUE, lw=1.2, r=0.10, ls="--")
-    ax.text(9.61, 3.98, "Hot Standby (O-a)", fontsize=8.8, fontweight="bold", color=H_BLUE, ha="center")
-    ax.text(9.61, 3.55, "rs0: mongo1b(S)", fontsize=7.8, color=H_INK, ha="center")
-    ax.text(9.61, 3.28, "+ arb1 (Arbiter)", fontsize=7.6, color=H_SLATE, ha="center")
-    ax.text(9.61, 2.92, "rs1: mongo2b(S)", fontsize=7.8, color=H_INK, ha="center")
-    ax.text(9.61, 2.65, "+ arb2 (Arbiter)", fontsize=7.6, color=H_SLATE, ha="center")
+    ax.text(9.61, 3.98, "热备节点 (O-a)", fontsize=8.8, fontweight="bold", color=H_BLUE, ha="center")
+    ax.text(9.61, 3.55, "rs0: mongo1b(备)", fontsize=7.8, color=H_INK, ha="center")
+    ax.text(9.61, 3.28, "+ arb1 (仲裁)", fontsize=7.6, color=H_SLATE, ha="center")
+    ax.text(9.61, 2.92, "rs1: mongo2b(备)", fontsize=7.8, color=H_INK, ha="center")
+    ax.text(9.61, 2.65, "+ arb2 (仲裁)", fontsize=7.6, color=H_SLATE, ha="center")
     ax.text(9.61, 2.40, "主宕 ~10s 自动切主", fontsize=7.5, fontweight="bold", color=H_BLUE, ha="center")
 
     _rbox(ax, 11.33, 3.25, 2.34, 1.00, fc="#FFFFFF", ec=H_TEAL, lw=1.3, r=0.10)
     ax.text(12.50, 3.95, "DC2-DBMS1 (mongo4a)", fontsize=8.6, fontweight="bold", color=H_TEAL, ha="center")
-    ax.text(12.50, 3.52, "承接 DBMS1 分片\n+ 镜像 ddb_meta", fontsize=7.6, color=H_INK, ha="center")
+    ax.text(12.50, 3.52, "接收 DBMS1 数据\n+ 同步 ddb_meta", fontsize=7.6, color=H_INK, ha="center")
     _rbox(ax, 11.33, 2.05, 2.34, 1.00, fc="#FFFFFF", ec=H_TEAL, lw=1.3, r=0.10)
     ax.text(12.50, 2.75, "DC2-DBMS2 (mongo5a)", fontsize=8.6, fontweight="bold", color=H_TEAL, ha="center")
-    ax.text(12.50, 2.32, "承接 DBMS2 分片\n(保持双副本拓扑)", fontsize=7.6, color=H_INK, ha="center")
+    ax.text(12.50, 2.32, "接收 DBMS2 数据\n(保留 science 双副本)", fontsize=7.6, color=H_INK, ha="center")
     _rbox(ax, 11.33, 0.40, 2.34, 1.25, fc=H_BG_GREEN, ec=H_TEAL, lw=1.3, r=0.10)
     ax.text(12.50, 1.34, "HDFS · DC2", fontsize=8.8, fontweight="bold", color=H_TEAL, ha="center")
-    ax.text(12.50, 0.88, "NameNode2 (:50071)\nDataNode2 (:50076)\nWebHDFS 流式同步", fontsize=7.6, color=H_INK, ha="center")
+    ax.text(12.50, 0.88, "NameNode2 (:50071)\nDataNode2 (:50076)\n接收文章文件", fontsize=7.6, color=H_INK, ha="center")
 
     _arr(ax, 1.90, 2.62, 2.35, 2.62, color=H_NAVY, lw=1.5, style="<->")
     _arr(ax, 3.06, 1.85, 3.06, 1.45, color=H_AMBER, lw=1.4, style="<->")
@@ -269,18 +267,18 @@ def make_figures() -> dict[str, str]:
     fig.savefig(out["arch"], dpi=260, facecolor="white")
     plt.close(fig)
 
-    # 3. Join + Aggregation Pushdown
+    # 3. 联合查询与聚合计算示意图
     fig, ax = plt.subplots(figsize=(12.2, 2.65))
     ax.set_xlim(0, 14)
     ax.set_ylim(0, 3.0)
     ax.axis("off")
 
     _rbox(ax, 0.08, 0.12, 6.70, 2.76, fc=H_BG_SOFT, ec=H_LINE, lw=1.2, r=0.12)
-    ax.text(0.32, 2.58, "分布式三表 Join：User ⋈ Read ⋈ Article（同片本地优先）", fontsize=10.0, fontweight="bold", color=H_NAVY)
+    ax.text(0.32, 2.58, "三表联合查询：User ⋈ Read ⋈ Article（/userreads/{uid}）", fontsize=10.0, fontweight="bold", color=H_NAVY)
     for x, y, w, h, t, b, acc in [
-        (0.30, 0.48, 1.80, 1.72, "① 定位 User", "按 uid 命中节点\n(如 mongo1a)\n解析 region", H_BLUE),
-        (2.48, 0.48, 1.90, 1.72, "② 本地查 Read", "Read 与 User 同片\n同节点零跨网拉取\njoin_node_local", H_GREEN),
-        (4.76, 0.48, 1.82, 1.72, "③ 批量取 Article", "提取 aid 集合\n跨节点 $in 批量取\n内存拼装返回", H_NAVY),
+        (0.30, 0.48, 1.80, 1.72, "① 查 User", "按 uid 找到用户\n所在的 DBMS 节点\n(如 mongo1a)", H_BLUE),
+        (2.48, 0.48, 1.90, 1.72, "② 同节点查 Read", "Read 和 User 同片\n直接在本节点查阅读\n免跨节点搬运", H_GREEN),
+        (4.76, 0.48, 1.82, 1.72, "③ 批量取 Article", "取出读过的 aid 列表\n向各节点 $in 批量查\n拼装文章详情返回", H_NAVY),
     ]:
         _rbox(ax, x, y, w, h, fc="#FFFFFF", ec=acc, lw=1.3, r=0.10)
         ax.text(x + w / 2, y + h - 0.30, t, fontsize=9.0, fontweight="bold", color=acc, ha="center", parse_math=False)
@@ -289,11 +287,11 @@ def make_figures() -> dict[str, str]:
     _arr(ax, 4.40, 1.34, 4.74, 1.34, color=H_SLATE, lw=1.4)
 
     _rbox(ax, 7.12, 0.12, 6.80, 2.76, fc=H_BG_SOFT, ec=H_LINE, lw=1.2, r=0.12)
-    ax.text(7.36, 2.58, "聚合管线下推：100 万 Read → Be-Read 与 Popular-Rank", fontsize=10.0, fontweight="bold", color=H_TEAL)
+    ax.text(7.36, 2.58, "派生表计算：100 万 Read → Be-Read 与 Top-5 Popular-Rank", fontsize=10.0, fontweight="bold", color=H_TEAL)
     for x, y, w, h, t, b, acc in [
-        (7.34, 0.48, 1.96, 1.72, "① 节点侧下推", "DBMS1 / DBMS2 各自\n$group + $addToSet\n不回传 100 万原始行", H_TEAL),
-        (9.66, 0.48, 1.90, 1.72, "② 应用侧轻量归并", "局部计数相加\nuid 集合取并集\n时间戳取最大值", H_BLUE),
-        (11.92, 0.48, 1.80, 1.72, "③ 按目录写回", "Be-Read 写回双副本\n日/周/月 Top-5\n分片写回榜单表", H_AMBER),
+        (7.34, 0.48, 1.96, 1.72, "① 各节点先聚合", "DBMS1 / DBMS2 各自\n执行 $group 统计\n不把 100 万行拉回应用", H_TEAL),
+        (9.66, 0.48, 1.90, 1.72, "② 应用层合并结果", "阅读/点赞/评论数相加\n用户 uid 列表合并去重\n按期次排 Top-5", H_BLUE),
+        (11.92, 0.48, 1.80, 1.72, "③ 按规则写回分片", "Be-Read 按类别双写\n日榜写 DBMS1\n周/月榜写 DBMS2", H_AMBER),
     ]:
         _rbox(ax, x, y, w, h, fc="#FFFFFF", ec=acc, lw=1.3, r=0.10)
         ax.text(x + w / 2, y + h - 0.30, t, fontsize=9.0, fontweight="bold", color=acc, ha="center", parse_math=False)
@@ -306,134 +304,99 @@ def make_figures() -> dict[str, str]:
     fig.savefig(out["join"], dpi=260, facecolor="white")
     plt.close(fig)
 
-    # 4. E1 & E2
-    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(11.8, 3.45))
+    # 4. E1 & E2 性能对比图
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(11.8, 3.10))
     labels = ["均值", "p50", "p95"]
     x = np.arange(3)
     w = 0.34
     ax1.grid(axis="y", color="#E2E8F0", linestyle="--", linewidth=0.8)
     ax1.set_axisbelow(True)
-    b1 = ax1.bar(x - w / 2, [52.5, 59.9, 63.7], w, label="定向路由 (region=Beijing)", color=H_NAVY)
-    b2 = ax1.bar(x + w / 2, [70.9, 72.0, 123.1], w, label="全节点 Fan-out (无条件)", color="#94A3B8")
-    ax1.bar_label(b1, fmt="%.1f", fontsize=9.5, padding=3, color=H_INK, fontweight="bold")
-    ax1.bar_label(b2, fmt="%.1f", fontsize=9.5, padding=3, color=H_SLATE)
+    b1 = ax1.bar(x - w / 2, [52.5, 59.9, 63.7], w, label="带分片键 (只查 DBMS1)", color=H_NAVY)
+    b2 = ax1.bar(x + w / 2, [70.9, 72.0, 123.1], w, label="无条件 (查全部节点汇总)", color="#94A3B8")
+    ax1.bar_label(b1, fmt="%.1f", fontsize=9.2, padding=3, color=H_INK, fontweight="bold")
+    ax1.bar_label(b2, fmt="%.1f", fontsize=9.2, padding=3, color=H_SLATE)
     ax1.set_xticks(x)
-    ax1.set_xticklabels(labels, fontsize=10, color=H_INK)
-    ax1.set_ylabel("延迟 (ms)", fontsize=10, color=H_SLATE)
-    ax1.set_title("E1 定向路由 vs Fan-out（GET /users, n=100）", fontsize=11, fontweight="bold", color=H_INK, pad=10)
-    ax1.legend(frameon=False, fontsize=9, loc="upper left")
+    ax1.set_xticklabels(labels, fontsize=9.8, color=H_INK)
+    ax1.set_ylabel("延迟 (ms)", fontsize=9.5, color=H_SLATE)
+    ax1.set_title("E1 带分片键定向查询 vs 全节点查询（GET /users）", fontsize=10.5, fontweight="bold", color=H_INK, pad=8)
+    ax1.legend(frameon=False, fontsize=8.8, loc="upper left")
     ax1.spines[["top", "right"]].set_visible(False)
     ax1.spines[["left", "bottom"]].set_color("#CBD5E1")
     ax1.set_ylim(0, 148)
-    ax1.annotate("p95 降低 48%", xy=(2 - w / 2, 75), xytext=(1.32, 114),
+    ax1.annotate("p95 降低 48%", xy=(2 - w / 2, 75), xytext=(1.28, 114),
                  arrowprops=dict(arrowstyle="->", color=H_BLUE, lw=1.3),
-                 fontsize=9.5, fontweight="bold", color=H_BLUE)
+                 fontsize=9.2, fontweight="bold", color=H_BLUE)
 
     x2 = np.arange(2)
     ax2.grid(axis="y", color="#E2E8F0", linestyle="--", linewidth=0.8)
     ax2.set_axisbelow(True)
-    b3 = ax2.bar(x2 - w / 2, [39.1, 106.4], w, label="第一轮冷查 (Cache Miss)", color="#F59E0B")
-    b4 = ax2.bar(x2 + w / 2, [12.3, 59.9], w, label="第二轮热查 (Cache Hit · 100%)", color=H_GREEN)
-    ax2.bar_label(b3, fmt="%.1f", fontsize=9.5, padding=3, color=H_INK)
-    ax2.bar_label(b4, fmt="%.1f", fontsize=9.5, padding=3, color=H_GREEN, fontweight="bold")
+    b3 = ax2.bar(x2 - w / 2, [39.1, 106.4], w, label="第一轮冷查 (未命中)", color="#F59E0B")
+    b4 = ax2.bar(x2 + w / 2, [12.3, 59.9], w, label="第二轮热查 (命中率 100%)", color=H_GREEN)
+    ax2.bar_label(b3, fmt="%.1f", fontsize=9.2, padding=3, color=H_INK)
+    ax2.bar_label(b4, fmt="%.1f", fontsize=9.2, padding=3, color=H_GREEN, fontweight="bold")
     ax2.set_xticks(x2)
-    ax2.set_xticklabels(["/articles/{aid}", "/userreads/{uid}"], fontsize=10, color=H_INK)
-    ax2.set_ylabel("p50 延迟 (ms)", fontsize=10, color=H_SLATE)
-    ax2.set_title("E2 Redis Cache-Aside 加速（第二轮命中率 100%）", fontsize=11, fontweight="bold", color=H_INK, pad=10)
-    ax2.legend(frameon=False, fontsize=9, loc="upper left")
+    ax2.set_xticklabels(["/articles/{aid}", "/userreads/{uid}"], fontsize=9.8, color=H_INK)
+    ax2.set_ylabel("p50 延迟 (ms)", fontsize=9.5, color=H_SLATE)
+    ax2.set_title("E2 Redis 缓存前后延迟对比（第二轮全命中）", fontsize=10.5, fontweight="bold", color=H_INK, pad=8)
+    ax2.legend(frameon=False, fontsize=8.8, loc="upper left")
     ax2.spines[["top", "right"]].set_visible(False)
     ax2.spines[["left", "bottom"]].set_color("#CBD5E1")
     ax2.set_ylim(0, 152)
-    ax2.text(0, 56, "3.18× 加速\n(本机 2.0×)", ha="center", fontsize=9.2, fontweight="bold", color=H_GREEN)
-    ax2.text(1, 126, "1.78× 加速\n(本机 6.4×)", ha="center", fontsize=9.2, fontweight="bold", color=H_GREEN)
+    ax2.text(0, 56, "快 3.18×\n(本机 2.0×)", ha="center", fontsize=9.0, fontweight="bold", color=H_GREEN)
+    ax2.text(1, 126, "快 1.78×\n(本机 6.4×)", ha="center", fontsize=9.0, fontweight="bold", color=H_GREEN)
 
     out["e1e2"] = os.path.join(ASSETS, "fig-perf-e1e2.png")
     fig.tight_layout(w_pad=2.5)
     fig.savefig(out["e1e2"], dpi=260, facecolor="white")
     plt.close(fig)
 
-    # 5. Load breakdown
-    fig, ax = plt.subplots(figsize=(7.6, 2.25))
+    # 5. 全量批量加载耗时分解
+    fig, ax = plt.subplots(figsize=(6.2, 2.05))
     left = 0.0
     for name, val, col in [
         ("User 10K (0.1s)", 0.1, H_NAVY),
-        ("Article 10K + HDFS 上传 (390.9s · 93.2%)", 390.9, H_AMBER),
+        ("Article 10K + HDFS 4 万文件 (390.9s)", 390.9, H_AMBER),
         ("Read 1M (9.5s)", 9.5, H_GREEN),
-        ("索引与初始化 (18.9s)", 18.9, "#64748B"),
+        ("建索引等 (18.9s)", 18.9, "#64748B"),
     ]:
-        ax.barh([0], [val], left=left, color=col, height=0.46, label=name)
+        ax.barh([0], [val], left=left, color=col, height=0.48, label=name)
         if val > 30:
-            ax.text(left + val / 2, 0, "390.9 s  (HDFS 小文件 I/O 主导)", ha="center", va="center",
-                    color="white", fontsize=10, fontweight="bold")
+            ax.text(left + val / 2, 0, "390.9 s (93% 花在 HDFS 小文件上传)", ha="center", va="center",
+                    color="white", fontsize=9.2, fontweight="bold")
         left += val
     ax.set_xlim(0, 430)
     ax.set_ylim(-0.48, 0.48)
     ax.set_yticks([])
-    ax.set_xlabel("耗时 (s)", fontsize=9.5, color=H_SLATE)
-    ax.set_title("全量加载耗时分解（总计 419.4 s · 10K 用户 / 10K 文章 / 1M 阅读 / 40,507 文件）",
-                 fontsize=10.5, fontweight="bold", color=H_INK, pad=8)
+    ax.set_xlabel("耗时 (s)", fontsize=9.0, color=H_SLATE)
+    ax.set_title("全量批量导入耗时分解（总计 419.4 s）", fontsize=10.2, fontweight="bold", color=H_INK, pad=6)
     ax.spines[["top", "right", "left"]].set_visible(False)
     ax.spines["bottom"].set_color("#CBD5E1")
-    fig.subplots_adjust(top=0.80, bottom=0.46, left=0.02, right=0.98)
+    fig.subplots_adjust(top=0.78, bottom=0.48, left=0.02, right=0.98)
     handles, lbls = ax.get_legend_handles_labels()
-    fig.legend(handles, lbls, loc="lower center", bbox_to_anchor=(0.5, 0.02),
-               frameon=False, fontsize=8.5, ncol=2, columnspacing=1.5)
+    fig.legend(handles, lbls, loc="lower center", bbox_to_anchor=(0.5, 0.01),
+               frameon=False, fontsize=8.2, ncol=2, columnspacing=1.2)
     out["load"] = os.path.join(ASSETS, "fig-perf-load.png")
     fig.savefig(out["load"], dpi=260, facecolor="white")
     plt.close(fig)
 
-    # 6. E4 & E5
-    fig, (a1, a2) = plt.subplots(1, 2, figsize=(7.6, 2.75), gridspec_kw={"width_ratios": [1, 1.15]})
-    for a in (a1, a2):
-        a.grid(axis="y", color="#E2E8F0", linestyle="--", linewidth=0.8)
-        a.set_axisbelow(True)
-        a.spines[["top", "right"]].set_visible(False)
-        a.spines[["left", "bottom"]].set_color("#CBD5E1")
-    x = np.arange(2)
-    b1 = a1.bar(x - w / 2, [418.9, 273.1], w, label="Win11 本机", color=H_BLUE)
-    b2 = a1.bar(x + w / 2, [62.8, 24.4], w, label="KVM 容器", color=H_NAVY)
-    a1.bar_label(b1, fmt="%.0f", fontsize=8.8, padding=2, color=H_BLUE, fontweight="bold")
-    a1.bar_label(b2, fmt="%.1f", fontsize=8.8, padding=2, color=H_NAVY)
-    a1.set_xticks(x)
-    a1.set_xticklabels(["POST /users", "POST /reads"], fontsize=9.2)
-    a1.set_ylabel("ops/s", fontsize=9.5, color=H_SLATE)
-    a1.set_title("E4 串行写入吞吐", fontsize=10.5, fontweight="bold", color=H_INK, pad=8)
-    a1.set_ylim(0, 490)
-    a1.legend(frameon=False, fontsize=8.2, loc="upper right")
-
-    b3 = a2.bar(x - w / 2, [15.8, 11.6], w, label="Win11 本机", color=H_GREEN)
-    b4 = a2.bar(x + w / 2, [200.3, 22.2], w, label="KVM (1GiB)", color=H_AMBER)
-    a2.bar_label(b3, fmt="%.1fs", fontsize=8.8, padding=2, color=H_GREEN, fontweight="bold")
-    a2.bar_label(b4, fmt="%.1fs", fontsize=8.8, padding=2, color=H_AMBER)
-    a2.set_xticks(x)
-    a2.set_xticklabels(["populate-beread\n(1M→10K)", "compute-ranks\n(139 期)"], fontsize=9.0)
-    a2.set_ylabel("耗时 (s)", fontsize=9.5, color=H_SLATE)
-    a2.set_title("E5 聚合管线下推耗时", fontsize=10.5, fontweight="bold", color=H_INK, pad=8)
-    a2.set_ylim(0, 245)
-    a2.legend(frameon=False, fontsize=8.2, loc="upper right")
-    out["e4e5"] = os.path.join(ASSETS, "fig-perf-e4e5.png")
-    fig.tight_layout(w_pad=1.6)
-    fig.savefig(out["e4e5"], dpi=260, facecolor="white")
-    plt.close(fig)
-
-    # 7. O-d Migration Flow
-    fig, ax = plt.subplots(figsize=(12.2, 2.05))
+    # 6. O-d 跨中心迁移 4 步流程图（大白话，无黑话）
+    fig, ax = plt.subplots(figsize=(12.2, 2.00))
     ax.set_xlim(0, 14)
-    ax.set_ylim(0, 2.35)
+    ax.set_ylim(0, 2.30)
     ax.axis("off")
     stages = [
-        (0.10, "STAGE 01", "探测与注册 DC2", "校验 DC2 节点可达性\nmongo4a/5a 写入 nodes\n不可达即中止（零影响）", H_NAVY, "#FFFFFF"),
-        (3.65, "STAGE 02", "全量数据搬运", "13 成员片段拷贝 + 建索引\nWebHDFS 16 并发流式复制\n保持 science 双副本拓扑", H_BLUE, H_BG_TINT),
-        (7.20, "STAGE 03", "双对账 (Fail-Closed)", "逐片段核验源/目标文档数\n核验 HDFS 文件数与字节数\n任一偏差即在翻转前中止", H_AMBER, H_BG_AMBER),
-        (10.75, "STAGE 04", "目录翻转与秒级回切", "原子重写 fragments & stores\nddb_meta 镜像至 DC2 + 清缓存\nDC1 保留数据 → 4.6s 回切", H_GREEN, H_BG_GREEN),
+        (0.10, "第 1 步", "检查并登记 DC2", "确认 DC2 节点可连接\n将 mongo4a/5a 写入目录\n连不上直接中止，不影响 DC1", H_NAVY, "#FFFFFF"),
+        (3.65, "第 2 步", "拷贝数据与文件", "拷贝 5 张表共 13 个分片并建索引\n多线程拷贝 HDFS 全部文章文件\n保留 science 双副本结构", H_BLUE, H_BG_TINT),
+        (7.20, "第 3 步", "核对数量无误", "逐个分片核对源/目标文档条数\n核对 HDFS 文件数和字节大小\n有任何遗漏就不切路由，保安全", H_AMBER, H_BG_AMBER),
+        (10.75, "第 4 步", "切换路由与快速回切", "把路由和 HDFS 地址改指向 DC2\n同步元数据到 DC2 并清空缓存\n保留 DC1 数据，4.6s 可切回", H_GREEN, H_BG_GREEN),
     ]
     for idx, (x, tag, title, body, acc, fc) in enumerate(stages):
-        _rbox(ax, x, 0.12, 3.15, 2.10, fc=fc, ec=acc, lw=1.4, r=0.12)
-        ax.text(x + 0.16, 1.94, tag, fontsize=8.0, fontweight="bold", color=acc)
-        ax.text(x + 0.16, 1.62, title, fontsize=10.2, fontweight="bold", color=H_INK)
-        ax.text(x + 0.16, 0.80, body, fontsize=8.2, color=H_SLATE, va="center", linespacing=1.42)
+        _rbox(ax, x, 0.12, 3.15, 2.06, fc=fc, ec=acc, lw=1.4, r=0.12)
+        ax.text(x + 0.16, 1.90, tag, fontsize=8.2, fontweight="bold", color=acc)
+        ax.text(x + 0.16, 1.58, title, fontsize=10.2, fontweight="bold", color=H_INK)
+        ax.text(x + 0.16, 0.78, body, fontsize=8.2, color=H_SLATE, va="center", linespacing=1.42)
         if idx < 3:
-            _arr(ax, x + 3.19, 1.17, x + 3.51, 1.17, color=H_SLATE, lw=1.6)
+            _arr(ax, x + 3.19, 1.15, x + 3.51, 1.15, color=H_SLATE, lw=1.6)
     out["od"] = os.path.join(ASSETS, "fig-od-flow.png")
     fig.tight_layout(pad=0.12)
     fig.savefig(out["od"], dpi=260, facecolor="white")
@@ -443,7 +406,7 @@ def make_figures() -> dict[str, str]:
 
 
 # =====================================================================
-# Part 2: Clean flat editorial PPTX helpers (Zero drop shadows!)
+# Part 2: 简洁无阴影 PPTX 工具函数
 # =====================================================================
 
 _INLINE_RE = re.compile(r"(\*\*[^*]+\*\*|`[^`]+`)")
@@ -456,7 +419,6 @@ def _strip_shadow(shape) -> None:
     for el in list(spPr):
         if el.tag.endswith("effectLst"):
             spPr.remove(el)
-    # Also zero out default style effectRef (which adds drop shadow in LibreOffice & PowerPoint)
     style = sp.find(qn("p:style"))
     if style is not None:
         eff = style.find(qn("a:effectRef"))
@@ -545,7 +507,6 @@ def add_framed_image(slide, img_path, left, top, width=None, height=None):
 
 
 def header(slide, section: str, title: str, subtitle: str = "") -> None:
-    # Subtle top accent bar (editorial, not heavy sidebar)
     flat_rect(slide, 0.65, 0.38, 0.42, 0.05, fill=BLUE)
     txt(slide, 1.18, 0.27, 6.0, 0.28, section, size=10.5, bold=True, color=BLUE, space_after=0)
     txt(slide, 0.65, 0.58, 12.0, 0.56, title, size=25, bold=True, color=INK, space_after=0)
@@ -554,11 +515,11 @@ def header(slide, section: str, title: str, subtitle: str = "") -> None:
     flat_rect(slide, 0.65, 1.50 if subtitle else 1.28, 12.03, 0.015, fill=BORDER)
 
 
-def footer(slide, page: int, total: int = 12) -> None:
+def footer(slide, page: int, total: int = 11) -> None:
     flat_rect(slide, 0.65, 7.06, 12.03, 0.01, fill=BORDER)
     txt(
         slide, 0.65, 7.12, 9.0, 0.26,
-        "分布式数据库系统课程项目 · DDB (Ylmy21/ddb-distributed-dbms)",
+        "分布式数据库系统课程大作业 · 袁琳、王浩然",
         size=9, color=MUTED, space_after=0,
     )
     txt(
@@ -570,7 +531,7 @@ def footer(slide, page: int, total: int = 12) -> None:
 
 def clean_table(
     slide, data, left, top, width, height,
-    col_widths=None, font_size=11.5, header_size=11.5,
+    col_widths=None, font_size=11.0, header_size=11.5,
     first_col_bold=True, row_heights=None, align_center_from=99,
 ):
     rows, cols = len(data), len(data[0])
@@ -621,7 +582,7 @@ def _get_video_duration_str(mp4_path: str) -> str:
 
 
 # =====================================================================
-# Part 3: 12-Slide Human-Centered Presentation Deck
+# Part 3: 11 页课程大作业汇报（平实自然、紧扣课程要求）
 # =====================================================================
 
 def build() -> str:
@@ -630,7 +591,7 @@ def build() -> str:
     prs.slide_width = Inches(13.333)
     prs.slide_height = Inches(7.5)
     blank = prs.slide_layouts[6]
-    total_pages = 12
+    total_pages = 11
     page = 0
 
     def new_slide(section: str, title: str, sub: str = ""):
@@ -642,142 +603,131 @@ def build() -> str:
         return s
 
     # -----------------------------------------------------------------
-    # Slide 1: Cover (Clean editorial dark slate + crisp geometric accent)
+    # Slide 1: 封面
     # -----------------------------------------------------------------
     page += 1
     s = prs.slides.add_slide(blank)
     flat_rect(s, 0, 0, 13.333, 7.5, fill=BG_DARK)
-    # Right subtle structural panel
     flat_rect(s, 9.25, 0, 4.083, 7.5, fill=RGBColor(0x16, 0x22, 0x38))
     flat_rect(s, 9.25, 0, 0.04, 7.5, fill=BLUE)
 
-    # Left main title block
-    flat_rect(s, 0.95, 1.48, 0.65, 0.06, fill=BLUE)
-    txt(s, 0.95, 1.72, 7.8, 0.35, "DISTRIBUTED DATABASE SYSTEMS · COURSE PROJECT",
-        size=12, bold=True, color=RGBColor(0x60, 0xA5, 0xFA))
-    txt(s, 0.95, 2.22, 8.0, 1.95, "DDB：元数据目录驱动的\n分布式阅读数据中心",
-        size=38, bold=True, color=WHITE, line_spacing=1.18)
+    flat_rect(s, 0.95, 1.52, 0.65, 0.06, fill=BLUE)
+    txt(s, 0.95, 1.76, 7.8, 0.36, "分布式数据库系统 · 课程大作业汇报",
+        size=13.5, bold=True, color=RGBColor(0x60, 0xA5, 0xFA))
+    txt(s, 0.95, 2.28, 8.0, 1.85, "分布式阅读数据管理系统\n设计与实现",
+        size=38, bold=True, color=WHITE, line_spacing=1.20)
     txt(s, 0.95, 4.30, 7.8, 0.85,
-        "五表规则分片 · 非结构化 HDFS 托管 · 分布式 Join 与聚合下推\n副本集热备 · 在线扩缩容 · 跨数据中心整体迁移（O-a ~ O-d）",
+        "五张关系表分片与双副本 · HDFS 非结构化存储 · 查询与实时监控\n热备容错 · 在线扩缩容 · 跨数据中心迁移（全部选做功能）",
         size=14, color=RGBColor(0xCB, 0xD5, 0xE1), line_spacing=1.45)
 
     flat_rect(s, 0.95, 5.55, 6.2, 0.015, fill=RGBColor(0x33, 0x41, 0x55))
-    txt(s, 0.95, 5.78, 7.5, 0.40, "汇报团队：王浩然（组长）、袁琳", size=14.5, bold=True, color=WHITE)
-    txt(s, 0.95, 6.22, 7.5, 0.35, "代码仓库：github.com/Ylmy21/ddb-distributed-dbms   ·   2026 年 12 月",
+    txt(s, 0.95, 5.78, 7.5, 0.40, "小组成员：袁琳（组长）、王浩然", size=15, bold=True, color=WHITE)
+    txt(s, 0.95, 6.24, 7.5, 0.35, "代码仓库：github.com/Ylmy21/ddb-distributed-dbms   ·   2026 年 12 月",
         size=11.5, color=RGBColor(0x94, 0xA3, 0xB8))
 
-    # Right side: crisp system scale snapshot
-    txt(s, 9.75, 1.50, 3.1, 0.35, "系统实测规模", size=12, bold=True, color=RGBColor(0x94, 0xA3, 0xB8))
-    metrics = [
-        ("1,000,000", "Read 行为记录（5 张关系表）"),
-        ("40,507", "HDFS 非结构化文件（748 MB）"),
-        ("2 + 1 + 2", "DC1 双副本集 + 扩容 + DC2 备中心"),
-        ("4 / 4", "全部可选高级功能（O-a ~ O-d）"),
-    ]
-    for idx, (num, desc) in enumerate(metrics):
-        y = 2.08 + idx * 1.18
+    txt(s, 9.75, 1.52, 3.1, 0.35, "实验数据规模", size=12, bold=True, color=RGBColor(0x94, 0xA3, 0xB8))
+    for idx, (num, desc) in enumerate([
+        ("10,000", "用户数 / 文章数（5 张关系表）"),
+        ("1,000,000", "用户阅读记录（Read 表）"),
+        ("40,507", "HDFS 正文 / 图片 / 视频文件"),
+        ("4 / 4", "选做功能（O-a ~ O-d 全部完成）"),
+    ]):
+        y = 2.10 + idx * 1.18
         txt(s, 9.75, y, 3.2, 0.48, num, size=26, bold=True, color=WHITE, space_after=0)
         txt(s, 9.75, y + 0.50, 3.2, 0.38, desc, size=11, color=RGBColor(0x94, 0xA3, 0xB8), space_after=0)
         if idx < 3:
             flat_rect(s, 9.75, y + 0.96, 2.8, 0.01, fill=RGBColor(0x27, 0x35, 0x4F))
 
     # -----------------------------------------------------------------
-    # Slide 2: Course Requirements & Data Modeling (§2 & §3)
+    # Slide 2: 任务要求与数据分片设计
     # -----------------------------------------------------------------
     s = new_slide(
-        "01 · 题目需求与数据建模",
-        "五张关系表按业务语义分片，非结构化载荷托管至 HDFS",
-        "严格对齐课程任务书 §2–§5：4 项核心数据操作 + 实时监控 + 4 项可选高可用/迁移能力全部实现",
+        "01 · 题目要求与数据设计",
+        "数据模型与五张表的分片、副本方案",
+        "严格按照课程作业要求：5 张结构化表分布到 DBMS1 / DBMS2，文章正文、图片和视频存入 HDFS",
     )
     s.shapes.add_picture(figs["er"], Inches(0.60), Inches(1.70), width=Inches(8.15))
 
-    # Right editorial checklist (no boxes, clean typographic hierarchy)
     rx = 9.05
-    txt(s, rx, 1.72, 3.7, 0.34, "核心要求（100% 交付）", size=14, bold=True, color=NAVY)
+    txt(s, rx, 1.72, 3.7, 0.34, "必做功能完成情况", size=14, bold=True, color=NAVY)
     flat_rect(s, rx, 2.08, 3.60, 0.02, fill=BLUE)
-    core_items = [
-        "**批量分片加载**：10K 用户 / 10K 文章 / 1M 阅读，自动维护 science 双副本与 HDFS 写入",
-        "**查询与分布式 Join**：条件定向路由、无条件 fan-out 去重、`User ⋈ Read ⋈ Article`",
-        "**派生表计算**：聚合 `Read` 填充 `Be-Read`，生成日/周/月 Top-5 `Popular-Rank`",
-        "**实时运行监控**：2s 采集节点状态、数据量与落点、QPS 负载、Redis/HDFS 指标",
-    ]
-    for i, item in enumerate(core_items):
-        txt(s, rx, 2.22 + i * 0.64, 3.65, 0.60, item, size=10.8, color=SLATE, line_spacing=1.22, space_after=0)
+    for i, item in enumerate([
+        "**批量分片导入**：导入 1 万用户、1 万文章、100 万阅读及 4 万多 HDFS 文件，自动写入 science 双副本",
+        "**查询与联合查询**：支持按条件定向查、无条件全节点查询，以及 `User ⋈ Read ⋈ Article` 联合查询",
+        "**Be-Read 与热门榜**：聚合 Read 生成 Be-Read，计算日 / 周 / 月 Top-5 热门文章及媒体详情",
+        "**节点运行监控**：网页实时查看 DBMS 状态、数据量与存放位置、查询负载、Redis 与 HDFS 用量",
+    ]):
+        txt(s, rx, 2.22 + i * 0.65, 3.65, 0.62, item, size=10.6, color=SLATE, line_spacing=1.22, space_after=0)
 
-    txt(s, rx, 4.92, 3.7, 0.34, "可选高级功能（O-a ~ O-d 全完成）", size=14, bold=True, color=TEAL)
-    flat_rect(s, rx, 5.28, 3.60, 0.02, fill=TEAL)
-    opt_items = [
-        "**O-a 热备容错**：rs0 / rs1 副本集自动选主",
-        "**O-b 在线扩容**：DBMS3 加入接管 `technology`",
-        "**O-c 摘除节点**：独占片段迁移，查询不中断",
-        "**O-d 跨中心迁移**：DC1 → DC2 全栈搬迁与回切",
-    ]
-    for i, item in enumerate(opt_items):
-        txt(s, rx, 5.40 + i * 0.39, 3.65, 0.36, item, size=11, color=INK, line_spacing=1.15, space_after=0)
+    txt(s, rx, 4.94, 3.7, 0.34, "选做高级功能（4 项均已完成）", size=14, bold=True, color=TEAL)
+    flat_rect(s, rx, 5.30, 3.60, 0.02, fill=TEAL)
+    for i, item in enumerate([
+        "**(a) 热备容错**：MongoDB 副本集自动切主",
+        "**(b) 增加节点**：DBMS3 加入接管 `technology`",
+        "**(c) 摘除节点**：迁移独占分片，查询不中断",
+        "**(d) 跨中心迁移**：整体迁至独立 DC2 并可回切",
+    ]):
+        txt(s, rx, 5.42 + i * 0.39, 3.65, 0.36, item, size=11, color=INK, line_spacing=1.15, space_after=0)
 
     # -----------------------------------------------------------------
-    # Slide 3: System Architecture (mapped to Fig. 1)
+    # Slide 3: 系统整体架构与技术选型
     # -----------------------------------------------------------------
     s = new_slide(
-        "02 · 系统整体架构",
-        "应用层目录路由 + 双副本集 DBMS + HDFS + 独立备中心",
-        "对应任务书 Fig. 1 数据中心拓扑：所有分片落点、主备连接与 HDFS 入口统一由 ddb_meta 目录驱动",
+        "02 · 系统架构与组件选型",
+        "对应题目 Fig. 1 搭建分布式数据中心（DC1 + DC2）",
+        "采用课程推荐技术栈：Docker Compose + MongoDB 7 + Redis 7 + Hadoop HDFS + Python FastAPI",
     )
     s.shapes.add_picture(figs["arch"], Inches(0.62), Inches(1.68), width=Inches(12.10))
 
-    # Bottom 3 clean editorial pillars (top colored line, NO rounded shadow boxes)
-    pillars = [
-        (BLUE, "单一事实源（ddb_meta）", "应用代码不写死任何节点与分片规则；扩容、摘除与跨中心迁移全部转化为“数据搬运 + 目录原子翻转”。"),
-        (GREEN, "结构化与非结构化解耦", "MongoDB 副本集承载高频结构化查询与聚合，HDFS 经 WebHDFS 307 重定向流式托管正文、图片与视频。"),
-        (AMBER, "安全与可复现部署", "DC1 / DC2 均以 Docker Compose 编排，端口仅绑定 `127.0.0.1` + Redis 密码鉴权，并提供固定种子生成器。"),
-    ]
-    for i, (col, head, body) in enumerate(pillars):
+    for i, (col, head, body) in enumerate([
+        (BLUE, "应用层查目录做路由", "把节点地址、分片规则和 HDFS 入口都存在 `ddb_meta` 元数据表里，扩容、摘除和迁移只需搬数据 + 改表，不用改查询代码。"),
+        (GREEN, "结构化与非结构化分工", "MongoDB 副本集存 5 张表并负责聚合计算，Redis 缓存热点请求，HDFS 统一存正文、图片和视频文件。"),
+        (AMBER, "两套独立容器栈", "用 Docker Compose 分别编排 DC1 和 DC2，所有端口仅绑定本机 `127.0.0.1`，Redis 开启密码认证。"),
+    ]):
         px = 0.65 + i * 4.10
         flat_rect(s, px, 5.88, 3.82, 0.035, fill=col)
         txt(s, px, 5.98, 3.82, 0.30, head, size=12.5, bold=True, color=INK, space_after=0)
-        txt(s, px, 6.28, 3.82, 0.72, body, size=10.5, color=SLATE, line_spacing=1.25, space_after=0)
+        txt(s, px, 6.28, 3.82, 0.72, body, size=10.4, color=SLATE, line_spacing=1.25, space_after=0)
 
     # -----------------------------------------------------------------
-    # Slide 4: Catalog-Driven Routing, Distributed Join & Pushdown
+    # Slide 4: 核心操作：路由、三表 Join 与聚合计算
     # -----------------------------------------------------------------
     s = new_slide(
-        "03 · 核心机制：路由、Join 与聚合下推",
-        "目录驱动最小节点访问，同片共置避免跨网大表 Join",
-        "读路径 10s 目录缓存 + 写操作立即失效；写路径自动展开多副本节点并做前置唯一性校验",
+        "03 · 核心功能实现",
+        "分片路由、三表 Join 与 Be-Read / Top-5 榜单计算",
+        "带分片键直接查单个节点；利用 Read 与 User 同节点的特点，减少跨节点数据传输",
     )
-    # Top: Clean hairline catalog table (left) + key routing rules (right)
     cat_data = [
-        ["目录集合", "核心字段", "运行时职责"],
-        ["nodes", "逻辑节点 → 副本集候选串、角色、DC 归属", "探测 hello() 选主、故障自动重连"],
-        ["fragments", "表 → 分片条件 / 派生规则 → 目标节点列表", "定向路由、science 双写、扩缩与迁移"],
-        ["stores", "WebHDFS 入口、DataNode 映射、JMX 地址", "非结构化读写与 O-d 存储指针翻转"],
+        ["元数据表 (ddb_meta)", "存放内容", "主要用途"],
+        ["nodes", "节点名 → 副本集候选地址、状态、所属中心", "连接当前主节点、主节点挂掉后自动重连"],
+        ["fragments", "表名 → 分片条件 → 存放节点列表", "读写路由、science 双写、扩缩容与迁移"],
+        ["stores", "HDFS 的 WebHDFS 地址与 DataNode 端口", "读正文文件、监控 HDFS、跨中心切换存储"],
     ]
     clean_table(
         s, cat_data, 0.65, 1.72, 8.20, 2.02,
-        col_widths=[1.45, 3.85, 2.90], font_size=10.8, header_size=11.5,
+        col_widths=[1.80, 3.55, 2.85], font_size=10.6, header_size=11.5,
         row_heights=[0.42, 0.52, 0.54, 0.54],
     )
     flat_rect(s, 9.10, 1.72, 3.58, 2.02, fill=BG_SOFT, line=BORDER)
     flat_rect(s, 9.10, 1.72, 0.06, 2.02, fill=BLUE)
-    txt(s, 9.32, 1.84, 3.25, 0.30, "路由与一致性要点", size=12.5, bold=True, color=NAVY)
+    txt(s, 9.32, 1.84, 3.25, 0.30, "查询处理细节", size=12.5, bold=True, color=NAVY)
     txt(
         s, 9.32, 2.18, 3.25, 1.50,
-        "• **定向优先**：带 `region`/`category`/`uid` 只访问目标分片\n"
-        "• **Fan-out 去重**：无条件查询广播后按业务 `id` 去重（消除双副本重复）\n"
-        "• **拼写归一化**：统一兼容 `Hong Kong` 与 `HongKong`",
-        size=10.6, color=SLATE, line_spacing=1.30, space_after=4,
+        "• **定向查询**：带 `region`/`category`/`uid` 只查目标节点\n"
+        "• **汇总去重**：不带条件查全部节点，按业务 `id` 去重（避免双副本重复）\n"
+        "• **拼写兼容**：同时兼容 `Hong Kong` 和 `HongKong`",
+        size=10.5, color=SLATE, line_spacing=1.30, space_after=4,
     )
 
-    # Bottom: Join & Pushdown diagram
     s.shapes.add_picture(figs["join"], Inches(0.62), Inches(3.98), width=Inches(12.10))
 
     # -----------------------------------------------------------------
-    # Slide 5: Live Web Console & Real-Time Monitoring Screenshots
+    # Slide 5: Web 界面与监控展示（实机截图）
     # -----------------------------------------------------------------
     s = new_slide(
-        "04 · Web 控制台与实时监控",
-        "统一控制台覆盖分片查询、Top-5 榜单与集群运行监控",
-        "截图直接采自本机运行的 FastAPI + Docker 实机集群（10K 用户 / 10K 文章 / 1M 阅读）",
+        "04 · 系统界面与监控面板",
+        "网页控制台：分片查询、Top-5 热门榜与节点监控",
+        "以下均为本机运行实机截图（已导入 1 万用户 / 1 万文章 / 100 万阅读 / 139 期榜单）",
     )
     ui_mon = os.path.join(ASSETS, "ui-monitor-dc1.png")
     ui_pop = os.path.join(ASSETS, "ui-popular.png")
@@ -786,199 +736,164 @@ def build() -> str:
     if os.path.exists(ui_mon):
         add_framed_image(s, ui_mon, 0.65, 1.68, height=4.84)
         txt(s, 0.65, 6.58, 6.10, 0.42,
-            "**实时监控面板**：2s 采集应用 QPS 与双 DBMS 速率，同屏显示副本集主备、五表分布、HDFS/Redis 与分片目录。",
+            "**实时监控页面**：每 2 秒刷新 QPS 折线，展示 DBMS1/DBMS2 主备状态、五张表条数与位置、HDFS/Redis 用量和当前分片表。",
             size=9.8, color=SLATE, line_spacing=1.20)
     if os.path.exists(ui_pop):
         add_framed_image(s, ui_pop, 7.68, 1.68, width=5.00)
-        txt(s, 7.68, 4.66, 5.00, 0.24, "Top-5 热门榜 · 点击“查看”实时拉取 HDFS 正文", size=9.8, bold=True, color=NAVY)
+        txt(s, 7.68, 4.66, 5.00, 0.24, "Top-5 热门榜 · 点“查看”直接从 HDFS 读回正文", size=9.8, bold=True, color=NAVY)
     if os.path.exists(ui_join):
         add_framed_image(s, ui_join, 7.68, 4.96, width=5.00)
-        txt(s, 7.68, 6.84, 5.00, 0.22, "User ⋈ Read ⋈ Article 控制台 · 显示本地同片聚合节点", size=9.8, bold=True, color=NAVY)
+        txt(s, 7.68, 6.84, 5.00, 0.22, "用户阅读记录查询 · 展示 User ⋈ Read ⋈ Article 结果", size=9.8, bold=True, color=NAVY)
 
     # -----------------------------------------------------------------
-    # Slide 6: Performance Evaluation I (E1, E2, E3)
+    # Slide 6: 选做功能 (a)(b)(c)
     # -----------------------------------------------------------------
     s = new_slide(
-        "05 · 性能评估（一）：路由、缓存与分布式 Join",
-        "定向路由显著收敛尾延迟，Redis 缓存实现 2×–6.4× 读加速",
-        "使用 scripts/bench.py 在 KVM 受限容器栈（1 GiB/容器）与 Win11 本机双环境独立复测",
+        "05 · 选做功能（a–c）：热备、扩容与摘除",
+        "主备自动切换、在线扩容与节点摘除全部跑通",
+        "三个功能都围绕元数据目录实现：先搬数据并核对数量，再改目录；操作后可一键恢复初始分布",
     )
-    s.shapes.add_picture(figs["e1e2"], Inches(0.65), Inches(1.66), width=Inches(12.00))
-
-    perf_tbl = [
-        ["测试环境", "E1 定向 vs Fan-out (p50 / p95)", "E2 缓存加速 (/articles · /userreads)", "E3 分布式 Join (mean / p50 / p95)"],
-        ["Windows 11 本机 (无代理直连)", "2.2 vs 3.0 ms  (p95: 2.6 vs 3.5)", "3.0→1.5 ms (2.0×) · 12.8→2.0 ms (6.4×)", "2.0 / 2.0 / 2.3 ms"],
-        ["KVM 容器栈 (1 GiB + 端口转发)", "59.9 vs 72.0 ms  (p95: 63.7 vs 123.1)", "39.1→12.3 ms (3.18×) · 106.4→59.9 ms (1.78×)", "57.7 / 60.0 / 67.6 ms"],
-    ]
-    clean_table(
-        s, perf_tbl, 0.65, 5.26, 12.03, 1.38,
-        col_widths=[3.1, 3.1, 3.5, 2.33], font_size=10.5, header_size=11,
-        row_heights=[0.42, 0.48, 0.48], align_center_from=1,
-    )
-    txt(s, 0.65, 6.72, 12.03, 0.28,
-        "注：两个环境绝对延迟因宿主机转发开销不同呈量级差异，但路由收益、100% 第二轮缓存命中率及 Join 同片优势定性完全一致。",
-        size=9.8, color=MUTED)
-
-    # -----------------------------------------------------------------
-    # Slide 7: Performance Evaluation II (Bulk Load, E4, E5)
-    # -----------------------------------------------------------------
-    s = new_slide(
-        "06 · 性能评估（二）：批量加载、写入与聚合下推",
-        "百万阅读 9.5 秒入库；聚合下推免除大表跨网传输",
-        "加载瓶颈集中在 40,507 个 HDFS 小文件并发上传（占比 93%）；关系数据批量写入与聚合效率高",
-    )
-    s.shapes.add_picture(figs["load"], Inches(0.62), Inches(1.66), width=Inches(7.75))
-    s.shapes.add_picture(figs["e4e5"], Inches(0.62), Inches(4.06), width=Inches(7.75))
-
-    # Right side: 3 crisp editorial insights with headline numbers
-    rx = 8.68
-    insights = [
-        (BLUE, "9.5 s", "百万 Read 记录分片入库",
-         "按节点分桶 2,000 行 `insert_many` 批量写；10K 用户仅 0.1 s，1M 阅读 9.5 s 完成全部路由落盘。"),
-        (GREEN, "15.8 s", "百万行 Be-Read 聚合下推",
-         "MongoDB 节点侧完成 `$group` 与 `$addToSet`，仅回传紧凑聚合摘要；139 期榜单计算仅耗时 11.6 s（本机）。"),
-        (AMBER, "40,507", "HDFS 全树校验 HEALTHY",
-         "针对小文件高并发上传调优为 16 并发 + 256 MB 堆上限，并配套 `repair_hdfs.py` 全量核验补传，0 损块。"),
-    ]
-    for i, (col, big, sub_h, body) in enumerate(insights):
-        y = 1.72 + i * 1.74
-        flat_rect(s, rx, y, 4.00, 1.56, fill=BG_SOFT, line=BORDER)
-        flat_rect(s, rx, y, 0.06, 1.56, fill=col)
-        txt(s, rx + 0.22, y + 0.12, 1.55, 0.45, big, size=24, bold=True, color=col, space_after=0)
-        txt(s, rx + 1.82, y + 0.20, 2.08, 0.38, sub_h, size=11.5, bold=True, color=INK, space_after=0)
-        txt(s, rx + 0.22, y + 0.66, 3.65, 0.82, body, size=10.3, color=SLATE, line_spacing=1.24, space_after=0)
-
-    # -----------------------------------------------------------------
-    # Slide 8: High Availability & Elasticity (O-a / O-b / O-c)
-    # -----------------------------------------------------------------
-    s = new_slide(
-        "07 · 高可用与弹性扩缩容（O-a / O-b / O-c）",
-        "故障自动切主、在线扩容与节点摘除全部实测验证",
-        "所有弹性运维复用同一抽象：先搬数据并核验计数，再原子更新目录；配套一键 /admin/restore 无损复原",
-    )
-    cols_spec = [
-        (BLUE, "O-a · 副本集热备容错", "~10 s", "主节点被杀后透明恢复",
-         "• DBMS1(rs0) 与 DBMS2(rs1) 均配置 Primary + Secondary + Arbiter\n"
-         "• 杀掉 `mongo1a` 后副本集自动选主，应用按候选串探测 `hello()` 重连\n"
-         "• `ddb_meta` 寄宿在 rs0 副本集，元数据层同步具备故障自动切换",
+    for i, (col, tag, big, sub_h, body, foot) in enumerate([
+        (BLUE, "(a) 热备容错", "~10 s", "主节点故障后自动切主",
+         "• DBMS1(rs0) 和 DBMS2(rs1) 均配置主 + 备 + 仲裁节点\n"
+         "• 停掉主节点 `mongo1a` 后，副本集自动把备节点选为主节点\n"
+         "• 应用层自动重探候选地址并恢复查询，`ddb_meta` 也随之容错",
          "演示脚本：scripts/demo-failover.sh"),
-        (GREEN, "O-b · DBMS 级在线扩容", "0.9 s", "DBMS3 接管 technology 分片",
-         "• 启动新节点 `mongo3a`，调用 `/admin/add-node` 注册并接管 `technology` 片段\n"
-         "• 数据拷贝完成后原子更新 `fragments`，随后 `rebalance` 清理旧副本\n"
-         "• 后续读写与监控面板自动识别 DBMS3，上层查询零改代码",
+        (GREEN, "(b) 在线扩容", "0.9 s", "加入 DBMS3 接管 technology",
+         "• 启动新节点 `mongo3a`，调用 `/admin/add-node` 注册进目录\n"
+         "• 自动把 `technology` 相关分片拷到新节点，改完目录后清理旧副本\n"
+         "• 之后的写入、查询和监控页面自动识别 DBMS3",
          "演示脚本：scripts/demo-expand.sh"),
-        (AMBER, "O-c · 在线摘除节点", "10.8 s", "迁移 44 万文档，查询不中断",
-         "• 调用 `/admin/drop-node` 摘除 DBMS2：仅迁移独占片段（HK 用户/读/tech）\n"
-         "• 多副本片段（science）无需拷贝，直接从目录移除该节点即可\n"
-         "• 停止 DBMS2 容器期间全量查询正常服务；restore + rebalance 可逆回退",
+        (AMBER, "(c) 摘除节点", "10.8 s", "迁移 44 万条数据，查询不断",
+         "• 摘除 DBMS2 时，把只有它存的分片（香港用户/阅读等）迁到 DBMS1\n"
+         "• 双副本分片（science）无需搬数据，直接从目录里去掉该节点\n"
+         "• 停掉 DBMS2 容器期间所有查询都能正常返回",
          "演示脚本：scripts/demo-drop-node.sh"),
-    ]
-    for i, (col, tag, big, sub_h, body, foot) in enumerate(cols_spec):
+    ]):
         cx = 0.65 + i * 4.10
         flat_rect(s, cx, 1.74, 3.82, 4.30, fill=BG_SOFT, line=BORDER)
         flat_rect(s, cx, 1.74, 3.82, 0.06, fill=col)
-        txt(s, cx + 0.22, 1.92, 3.40, 0.30, tag, size=11.5, bold=True, color=col, space_after=0)
+        txt(s, cx + 0.22, 1.92, 3.40, 0.30, tag, size=11.8, bold=True, color=col, space_after=0)
         txt(s, cx + 0.22, 2.28, 3.40, 0.68, big, size=36, bold=True, color=INK, space_after=0)
         txt(s, cx + 0.22, 3.00, 3.40, 0.32, sub_h, size=12, bold=True, color=SLATE, space_after=0)
         flat_rect(s, cx + 0.22, 3.38, 3.38, 0.012, fill=BORDER)
         txt(s, cx + 0.22, 3.50, 3.38, 2.12, body, size=10.5, color=SLATE, line_spacing=1.30, space_after=5)
         txt(s, cx + 0.22, 5.68, 3.38, 0.26, f"`{foot}`", size=9.2, color=MUTED, space_after=0)
 
-    # Bottom fail-closed bar
-    flat_rect(s, 0.65, 6.22, 12.03, 0.66, fill=BG_BLUE, line=BLUE, line_pt=0.75)
-    txt(s, 0.88, 6.32, 11.6, 0.46,
-        "**失败关闭（Fail-Closed）与幂等复原**：任一节点不可达或拷贝异常均在目录修改前中止，原拓扑继续服务；"
-        "`/admin/restore` 严格按“重写目录 → 数据回迁 → 更新注册表 → 清理错位”四步保证不丢数据。",
+    flat_rect(s, 0.65, 6.22, 12.03, 0.64, fill=BG_BLUE, line=BLUE, line_pt=0.75)
+    txt(s, 0.88, 6.32, 11.6, 0.44,
+        "**安全回退保障**：扩容或摘除过程中若节点不可达或拷贝出错，会直接中止并保持原目录继续服务；演示完调用 `/admin/restore` 可无损恢复初始 2 节点分布。",
         size=11, color=NAVY, line_spacing=1.22)
 
     # -----------------------------------------------------------------
-    # Slide 9: Cross-Data-Center Migration (O-d) + Real DC2 Screenshot
+    # Slide 7: 选做功能 (d) 跨数据中心迁移
     # -----------------------------------------------------------------
     s = new_slide(
-        "08 · 跨数据中心整体迁移（O-d）",
-        "结构化分片 + HDFS 文件树同步搬迁，双对账后原子切换至 DC2",
-        "DC2 由独立 Compose 栈部署（独立网络/卷/端口），迁移保留 DC1 数据支持秒级无损回切",
+        "06 · 选做功能（d）：跨数据中心迁移",
+        "将五张表分片与 HDFS 文件整体迁至独立 DC2，并支持快速回切",
+        "DC2 使用独立的 Docker 网络、数据卷和端口（mongo4a/5a + namenode2/datanode2），迁移后 DC1 断连仍可服务",
     )
     s.shapes.add_picture(figs["od"], Inches(0.62), Inches(1.66), width=Inches(12.10))
 
-    # Bottom Left: Real measured metrics table
     od_tbl = [
-        ["迁移验证项", "全量实测结果（DC1 → DC2）"],
-        ["结构化片段", "1,039,191 文档 · 13 成员片段计数 100% 一致（保留双副本）"],
-        ["HDFS 文件树", "40,507 文件 · 748,280,245 B（WebHDFS 16 并发，0 失败）"],
-        ["全量迁移 / 回切", "654.9 s 端到端迁移 / POST /admin/restore 仅 4.6 s 回切 DC1"],
-        ["DC1 断连独立服务", "切至 DC2 镜像目录后，/stats、Join、正文读取全部由 DC2 完成"],
+        ["迁移检查项", "全量实测结果（DC1 → DC2）"],
+        ["结构化数据", "共 1,039,191 条文档，13 个分片条数 100% 对齐（保留双副本）"],
+        ["HDFS 文件树", "共 40,507 个文件、748 MB（16 线程拷贝，0 失败）"],
+        ["迁移 / 回切耗时", "全量迁移 654.9 s；回切 /admin/restore 仅需 4.6 s"],
+        ["DC1 离线验证", "断开 DC1 并改读 DC2 元数据后，查询、Join、读正文全部正常"],
     ]
     clean_table(
-        s, od_tbl, 0.65, 3.92, 6.95, 2.52,
+        s, od_tbl, 0.65, 3.90, 6.95, 2.52,
         col_widths=[1.95, 5.00], font_size=10.5, header_size=11,
         row_heights=[0.42, 0.52, 0.52, 0.52, 0.54],
     )
-    txt(s, 0.65, 6.54, 6.95, 0.40,
-        "注：迁移完成自动刷新 Redis 缓存并翻转 `/admin/stores` 活跃指针，上层正文读取与监控零代码改动。",
+    txt(s, 0.65, 6.52, 6.95, 0.40,
+        "迁移完成后自动清空 Redis 并把 `/admin/stores` 切到 DC2，网页监控和正文读取无需改代码即自动指向 DC2。",
         size=10, color=MUTED)
 
-    # Bottom Right: REAL DC2 Monitor screenshot
     ui_dc2 = os.path.join(ASSETS, "ui-monitor-dc2.png")
     if os.path.exists(ui_dc2):
-        add_framed_image(s, ui_dc2, 7.86, 3.92, width=4.82)
-        txt(s, 7.86, 6.56, 4.82, 0.36,
-            "实机截图：迁移后控制台自动切换显示 DC2-DBMS1 / DC2-DBMS2",
+        add_framed_image(s, ui_dc2, 7.86, 3.90, width=4.82)
+        txt(s, 7.86, 6.54, 4.82, 0.36,
+            "实机截图：迁移后监控页面自动显示 DC2-DBMS1 / DC2-DBMS2",
             size=9.8, bold=True, color=TEAL, align=PP_ALIGN.CENTER)
 
     # -----------------------------------------------------------------
-    # Slide 10: Correctness Verification & Independent Fuzzing
+    # Slide 8: 性能测试（路由、缓存、加载与聚合）
     # -----------------------------------------------------------------
     s = new_slide(
-        "09 · 正确性验证与随机 Fuzz 回归",
-        "独立路由预言机挖出 4 类真实边界缺陷，修复后 1,600 次零违例",
-        "scripts/fuzz.py 不 import 被测代码，独立重算分片期望并实时校验总数守恒、落点与副本一致性",
+        "07 · 性能测试结果",
+        "分片定向路由、Redis 缓存与批量加载 / 聚合实测",
+        "使用 scripts/bench.py 在本机 Docker（Win11）和受限容器环境（KVM 1 GiB）分别测试对比",
     )
-    # Left: 4 crisp verification score rows
-    scores = [
-        (GREEN, "10 / 10", "加载对账检查通过", "loader/verify.py：BJ 6,024 / HK 3,976；science 4,526 双副本一致；Read 1M 对齐"),
-        (BLUE, "15 / 15", "API 契约一致性测试", "tests/test_api.py：定向路由、fan-out 去重、同片 Join、双写、缓存与 HDFS 正文"),
-        (TEAL, "HEALTHY", "HDFS 40,507 文件完整", "hdfs fsck /ddb/articles：0 损坏块、0 缺失块；单元测试覆盖跨栈迁移路径"),
-        (NAVY, "1,600 次", "随机 Fuzz 回归零报错", "seed=42 混合合法与恶意输入（2xx=1,203, 4xx=580, BUG=0）"),
+    s.shapes.add_picture(figs["e1e2"], Inches(0.65), Inches(1.64), width=Inches(12.00))
+
+    s.shapes.add_picture(figs["load"], Inches(0.62), Inches(4.82), width=Inches(5.85))
+
+    perf_tbl = [
+        ["测试项", "本机 Docker", "KVM 容器 (1GiB)"],
+        ["E1 定向 vs 全节点 (p50)", "2.2 vs 3.0 ms", "59.9 vs 72.0 ms"],
+        ["E2 Redis 加速 (/userreads)", "12.8 → 2.0 ms (6.4×)", "106.4 → 59.9 ms (1.78×)"],
+        ["E3 三表 Join (p50)", "2.0 ms", "60.0 ms"],
+        ["E4 写入吞吐 (/users · /reads)", "419 · 273 ops/s", "62.8 · 24.4 ops/s"],
+        ["E5 百万行聚合 (Be-Read · 榜单)", "15.8 s · 11.6 s", "200.3 s · 22.2 s"],
     ]
-    for i, (col, val, title_t, desc_t) in enumerate(scores):
+    clean_table(
+        s, perf_tbl, 6.68, 4.82, 6.00, 2.08,
+        col_widths=[2.45, 1.75, 1.80], font_size=9.6, header_size=10.0,
+        row_heights=[0.34, 0.34, 0.35, 0.34, 0.35, 0.36], align_center_from=1,
+    )
+
+    # -----------------------------------------------------------------
+    # Slide 9: 正确性验证与测试排错
+    # -----------------------------------------------------------------
+    s = new_slide(
+        "08 · 正确性验证与测试排错",
+        "数据对账、接口测试与随机测试（Fuzz）中发现的问题",
+        "额外编写了独立路由逻辑的随机测试脚本 scripts/fuzz.py，随机发合法与非法请求检查数据是否错位",
+    )
+    for i, (col, val, title_t, desc_t) in enumerate([
+        (GREEN, "10 / 10", "批量导入对账通过", "loader/verify.py 核对：北京 6,024 / 香港 3,976，science 4,526 双副本一致，Read 100 万对齐"),
+        (BLUE, "15 / 15", "核心接口测试通过", "tests/test_api.py 覆盖：定向路由、广播去重、同节点 Join、双写、Redis 缓存与 HDFS 读正文"),
+        (TEAL, "HEALTHY", "HDFS 40,507 文件完好", "hdfs fsck 检查 0 损块、0 缺失块；配套 repair_hdfs.py 解决小文件高并发上传丢块问题"),
+        (NAVY, "1,600 次", "随机测试零报错", "seed=42 混合合法与非法请求（2xx=1,203, 4xx=580, BUG=0），数据总数与落点始终守恒"),
+    ]):
         y = 1.74 + i * 1.24
         flat_rect(s, 0.65, y, 5.15, 1.08, fill=BG_SOFT, line=BORDER)
         flat_rect(s, 0.65, y, 0.06, 1.08, fill=col)
-        txt(s, 0.85, y + 0.10, 1.75, 0.42, val, size=18, bold=True, color=col, space_after=0)
-        txt(s, 2.65, y + 0.14, 3.00, 0.34, title_t, size=12, bold=True, color=INK, space_after=0)
+        txt(s, 0.85, y + 0.10, 1.70, 0.42, val, size=18, bold=True, color=col, space_after=0)
+        txt(s, 2.60, y + 0.14, 3.05, 0.34, title_t, size=12, bold=True, color=INK, space_after=0)
         txt(s, 0.85, y + 0.54, 4.80, 0.48, desc_t, size=9.8, color=SLATE, line_spacing=1.20, space_after=0)
 
-    # Right: 4 real bugs caught by fuzzer + security summary
-    txt(s, 6.10, 1.74, 6.58, 0.32, "随机 Fuzz 发现并根治的 4 类真实 Bug（B1–B4）", size=13, bold=True, color=NAVY)
+    txt(s, 6.10, 1.74, 6.58, 0.32, "随机测试帮我们找出的 4 个实际 Bug 及修复", size=13, bold=True, color=NAVY)
     bug_tbl = [
-        ["缺陷编号与现象", "根治方案（API 边界与路由器）"],
-        ["B1  非法分片键值绕过校验写入存储", "写入口严格校验 region / category 枚举值与类型"],
-        ["B2  PUT 更新分片键导致文档滞留错位节点", "强制分片键不可变，拒绝更新请求（迁移走 /admin）"],
-        ["B3  “Hong Kong” 与 “HongKong” 拼写分叉", "路由与聚合条件统一执行去空格小写归一化"],
-        ["B4  跨类别重复 aid 双写失败残留半写副本", "写入前全节点查重 + 双写异常自动回滚副本"],
+        ["测出来的问题", "修改方法"],
+        ["1. 非法 region / category 直接写进了库", "在接口入口严格校验 region 和 category 合法值"],
+        ["2. 修改用户时改了 region，数据留在旧节点", "禁止 PUT 直接修改分片键（调整分片走运维接口）"],
+        ["3. 生成数据是 “Hong Kong”，题目是 “HongKong”", "所有路由和聚合比较统一先去空格、转小写"],
+        ["4. 插入重复 aid 的 science 文章只写了一半", "写入前先在全部节点查重，双写出错时回滚已写副本"],
     ]
     clean_table(
-        s, bug_tbl, 6.10, 2.12, 6.58, 3.05,
-        col_widths=[3.28, 3.30], font_size=10.5, header_size=11,
-        row_heights=[0.42, 0.64, 0.66, 0.64, 0.69],
+        s, bug_tbl, 6.10, 2.12, 6.58, 3.10,
+        col_widths=[3.38, 3.20], font_size=10.4, header_size=11,
+        row_heights=[0.42, 0.65, 0.68, 0.66, 0.69],
     )
-    flat_rect(s, 6.10, 5.42, 6.58, 1.24, fill=BG_SOFT, line=BORDER)
-    flat_rect(s, 6.10, 5.42, 0.06, 1.24, fill=AMBER)
-    txt(s, 6.32, 5.52, 6.20, 0.30, "最小暴露面安全加固", size=11.8, bold=True, color=NAVY)
-    txt(s, 6.32, 5.84, 6.20, 0.76,
-        "全部容器端口仅绑定 `127.0.0.1`，Redis 启用 `requirepass` 密码认证（`check-env.py` 自动断言无密码拒连），协作访问走受限无 Shell SSH 隧道。",
+    flat_rect(s, 6.10, 5.46, 6.58, 1.20, fill=BG_SOFT, line=BORDER)
+    flat_rect(s, 6.10, 5.46, 0.06, 1.20, fill=AMBER)
+    txt(s, 6.32, 5.56, 6.20, 0.30, "补充：本机安全配置", size=11.8, bold=True, color=NAVY)
+    txt(s, 6.32, 5.88, 6.20, 0.72,
+        "开发期间将所有数据库与 HDFS 端口改为仅绑定 `127.0.0.1`，Redis 启用 `requirepass` 密码保护，队友通过 SSH 端口转发协同调试。",
         size=10.4, color=SLATE, line_spacing=1.25)
 
     # -----------------------------------------------------------------
-    # Slide 11: Live System Demo Video (Embedded MP4 + 6-Step Index)
+    # Slide 10: 系统实机演示（内嵌 1080p 视频 + 6 步目录）
     # -----------------------------------------------------------------
     dur = _get_video_duration_str(DEMO_MP4)
     dur_label = f"（实机录屏 · {dur} · 1080p）" if dur else "（实机录屏 · 1080p）"
     s = new_slide(
-        "10 · 系统实机演示",
-        f"六步核心功能完整演示{dur_label}",
-        "点击左侧视频直接播放（配套独立文件 docs/demo-live.mp4），左屏实时 Web 控制台与右屏 API/CLI 同步联动",
+        "09 · 系统实机演示",
+        f"六项核心功能完整演示{dur_label}",
+        "汇报时直接点击左侧播放（独立文件 docs/demo-live.mp4），左屏网页控制台与右屏命令输出同步对应",
     )
 
     poster = os.path.join(ASSETS, "demo-poster.png")
@@ -989,27 +904,24 @@ def build() -> str:
             poster_frame_image=poster if os.path.exists(poster) else None,
             mime_type="video/mp4",
         )
-        # Subtle clean border caption under video
         flat_rect(s, 0.65, 6.26, 7.85, 0.46, fill=BG_SOFT, line=BORDER)
         txt(s, 0.80, 6.35, 7.55, 0.30,
-            "实机环境：Docker 双副本集 (rs0/rs1) + Redis 7 + DC1/DC2 HDFS · 10K/10K/1M 数据 · `docs/demo-live.mp4`",
-            size=9.8, color=SLATE, space_after=0)
+            "录制环境：本地 Docker 双副本集 (rs0/rs1) + Redis 7 + DC1/DC2 HDFS · 10K/10K/1M 数据 · `docs/demo-live.mp4`",
+            size=9.6, color=SLATE, space_after=0)
     elif os.path.exists(poster):
         add_framed_image(s, poster, 0.65, 1.76, width=7.85)
 
-    # Right: Clean 6-step video index matching user's exact 6-item checklist
     rx = 8.75
-    txt(s, rx, 1.74, 3.92, 0.34, "视频演示清单（按序实机执行）", size=13, bold=True, color=NAVY)
+    txt(s, rx, 1.74, 3.92, 0.34, "演示清单与时间点", size=13, bold=True, color=NAVY)
     flat_rect(s, rx, 2.10, 3.92, 0.02, fill=BLUE)
-    demo_steps = [
-        ("①", "0:03  /health + /stats 五表分片计数", "双副本集在线状态 + 10K/14.5K/1M/14.5K/139 核对"),
-        ("②", "0:14  定向路由与 HDFS 正文读取", "`/users?region=Beijing` 直达 DBMS1 + `/articles/1/text`"),
-        ("③", "0:23  /userreads/{uid} 分布式 Join", "User⋈Read 同片本地聚合 + 跨节点批量拼装文章"),
-        ("④", "0:29  Redis 缓存第二轮命中", "冷查 `cache: miss` → 热查 `cache: hit`（Join 加速 4.9×）"),
-        ("⑤", "0:36  /admin/stores 与跨中心迁移/回切", "DC1→DC2 实机搬迁 20.8s、监控切换 + 秒级回切"),
-        ("⑥", "1:15  随机 Fuzz 抽样与实时 QPS", "`scripts/fuzz.py` 120 ops 实时零违例 (`BUG=0`)"),
-    ]
-    for i, (num, title_d, desc_d) in enumerate(demo_steps):
+    for i, (num, title_d, desc_d) in enumerate([
+        ("①", "0:03  /health + /stats 五表分片计数", "副本集状态 + 10K/14.5K/1M/14.5K/139 条数核对"),
+        ("②", "0:14  定向路由与 HDFS 正文读取", "`/users?region=Beijing` 与 `/articles/1/text`"),
+        ("③", "0:23  /userreads/{uid} 分布式 Join", "User⋈Read 本地查 + 批量取跨节点文章详情"),
+        ("④", "0:29  Redis 缓存第二轮命中", "第一轮 `miss` → 第二轮 `hit`（Join 提速 4.9×）"),
+        ("⑤", "0:36  /admin/stores 与跨中心迁移/回切", "DC1→DC2 实机迁移 20.8s、监控切换 + 秒级回切"),
+        ("⑥", "1:15  随机 Fuzz 抽样测试", "`scripts/fuzz.py` 120 次混合操作零报错 (`BUG=0`)"),
+    ]):
         y = 2.24 + i * 0.77
         flat_rect(s, rx, y + 0.04, 0.34, 0.34, fill=BLUE if i % 2 == 0 else NAVY)
         txt(s, rx, y + 0.05, 0.34, 0.32, num, size=11.5, bold=True, color=WHITE, align=PP_ALIGN.CENTER, space_after=0)
@@ -1017,56 +929,52 @@ def build() -> str:
         txt(s, rx + 0.44, y + 0.30, 3.48, 0.38, desc_d, size=9.6, color=SLATE, line_spacing=1.15, space_after=0)
 
     # -----------------------------------------------------------------
-    # Slide 12: Summary & Team Division of Labor
+    # Slide 11: 总结与小组分工
     # -----------------------------------------------------------------
     s = new_slide(
-        "11 · 总结与团队分工",
-        "项目总结、成员分工与交付物清单",
-        "符合课程评估要求：完整源码、英文研究论文报告、系统操作手册、可复现基准与实机演示视频",
+        "10 · 总结与小组分工",
+        "项目总结、成员分工与提交材料",
+        "按课程评估要求明确组长与工作量分配，随代码一并提交英文研究报告、操作手册与实机演示视频",
     )
-    # Top 3 crisp takeaway points
-    takeaways = [
-        (BLUE, "架构简洁可扩展", "以单一元数据目录 `ddb_meta` 贯通结构化分片、副本集容错与 HDFS 存储定位，所有弹性运维归结为“数据搬运 + 目录翻转”。"),
-        (GREEN, "必做与可选全覆盖", "完成五表分片加载、分布式 Join、聚合下推与实时监控，并完整落地 O-a 热备、O-b 扩容、O-c 摘除与 O-d 跨中心迁移。"),
-        (AMBER, "工程验证闭环", "10/10 加载对账、15/15 接口测试、1,600 次独立 Fuzz 零违例，全部实验数据与图表均可通过仓库脚本一键复现。"),
-    ]
-    for i, (col, head, body) in enumerate(takeaways):
+    for i, (col, head, body) in enumerate([
+        (BLUE, "功能完整落地", "完成了题目全部 5 张表分片加载、查询与 Join、Be-Read / Top-5 榜单、网页监控，以及全部 4 项选做高级功能。"),
+        (GREEN, "核心收获", "亲手实现应用层分片路由和元数据管理后，直观理解了副本一致性、本地 Join 优化以及跨中心迁移中的容错细节。"),
+        (AMBER, "不足与改进方向", "目前跨中心迁移采用全量拷贝，HDFS 为单 DataNode；后续可改为增量同步（CDC）并增加多 DataNode 副本。"),
+    ]):
         px = 0.65 + i * 4.10
         flat_rect(s, px, 1.74, 3.82, 1.62, fill=BG_SOFT, line=BORDER)
         flat_rect(s, px, 1.74, 3.82, 0.05, fill=col)
         txt(s, px + 0.20, 1.90, 3.44, 0.30, head, size=13, bold=True, color=INK, space_after=0)
         txt(s, px + 0.20, 2.26, 3.44, 1.00, body, size=10.6, color=SLATE, line_spacing=1.26, space_after=0)
 
-    # Middle: Team division table (left) + Deliverables panel (right)
-    txt(s, 0.65, 3.64, 7.4, 0.32, "团队分工（与英文报告 Appendix A 一致）", size=13, bold=True, color=NAVY)
+    txt(s, 0.65, 3.64, 7.4, 0.32, "小组分工（与英文报告 Appendix A 一致）", size=13, bold=True, color=NAVY)
     team_tbl = [
-        ["成员", "角色", "主要负责模块"],
-        ["王浩然", "组长 (Lead)", "总体架构设计、Docker 基础设施与实时监控、副本集热备 (O-a)、安全加固、跨中心迁移 (O-d)、报告主笔与验收"],
-        ["袁琳", "核心成员", "批量分片加载器、查询/写入 REST API、分布式 Join 与聚合下推管线、在线扩缩容 (O-b/O-c)、独立 Fuzz 测试"],
+        ["姓名", "角色", "主要负责内容"],
+        ["袁琳", "组长 (Lead)", "批量分片加载器、查询/写入 API、分布式 Join 与聚合榜单计算、在线扩容/摘除节点 (O-b/O-c)、随机 Fuzz 测试"],
+        ["王浩然", "成员", "总体架构与 Docker 部署、实时监控面板、副本集热备 (O-a)、跨中心迁移 (O-d)、安全配置与报告撰写"],
     ]
     clean_table(
         s, team_tbl, 0.65, 4.02, 7.65, 2.18,
-        col_widths=[1.25, 1.35, 5.05], font_size=10.8, header_size=11.5,
+        col_widths=[1.20, 1.40, 5.05], font_size=10.8, header_size=11.5,
         row_heights=[0.42, 0.88, 0.88],
     )
 
     flat_rect(s, 8.58, 3.64, 4.10, 2.56, fill=BG_DARK)
     flat_rect(s, 8.58, 3.64, 4.10, 0.05, fill=BLUE)
-    txt(s, 8.82, 3.84, 3.62, 0.32, "仓库交付物清单", size=13, bold=True, color=WHITE)
+    txt(s, 8.82, 3.84, 3.62, 0.32, "提交材料清单", size=13, bold=True, color=WHITE)
     txt(
         s, 8.82, 4.24, 3.62, 1.80,
         "• 源码与编排：`app/` · `loader/` · `deploy/`\n"
-        "• 研究报告：`docs/report.md`\n"
-        "• 操作手册：`docs/manual.md`\n"
-        "• 评估与测试：`scripts/bench.py` · `fuzz.py`\n"
-        "• 汇报材料：`final-acceptance.pptx` · `demo-live.mp4`",
-        size=10.5, color=RGBColor(0xE2, 0xE8, 0xF0), line_spacing=1.42, space_after=2,
+        "• 英文论文报告：`docs/report.md`\n"
+        "• 系统操作手册：`docs/manual.md`\n"
+        "• 性能与测试脚本：`scripts/bench.py` · `fuzz.py`\n"
+        "• 汇报与录屏：`final-acceptance.pptx` · `demo-live.mp4`",
+        size=10.3, color=RGBColor(0xE2, 0xE8, 0xF0), line_spacing=1.42, space_after=2,
         code_color=RGBColor(0x93, 0xC5, 0xFD),
     )
 
-    # Bottom clean closing line
     txt(s, 0.65, 6.46, 12.03, 0.42,
-        "感谢老师与各位同学聆听，欢迎提问交流！   ·   GitHub: https://github.com/Ylmy21/ddb-distributed-dbms",
+        "感谢老师和同学聆听，请批评指正！   ·   GitHub: https://github.com/Ylmy21/ddb-distributed-dbms",
         size=12.5, bold=True, color=NAVY, align=PP_ALIGN.CENTER)
 
     os.makedirs(os.path.dirname(OUT), exist_ok=True)

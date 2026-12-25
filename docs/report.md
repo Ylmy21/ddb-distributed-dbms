@@ -2,7 +2,7 @@
 
 > Distributed Database Systems — Group Project Report
 >
-> Team members: **Wang Haoran (lead)**, **Yuan Lin**
+> Team members: **Yuan Lin (lead)**, **Wang Haoran**
 >
 > System: `Ylmy21/ddb-distributed-dbms` (all numbers in Section 6 are reproducible
 > from the repository; see `docs/manual.md` for the operation specification).
@@ -385,5 +385,5 @@ System," *MSST*, 2010.
 
 | Area | Owner |
 |---|---|
-| Infrastructure, monitoring, hot standby, security hardening, cross-center migration, report drafting | Wang Haoran (lead) |
-| Loader, query API, join & pipelines, elasticity (O-b/c), fuzzing | Yuan Lin |
+| Loader, query API, join & pipelines, elasticity (O-b/c), fuzzing | Yuan Lin (lead) |
+| Infrastructure, monitoring, hot standby, security hardening, cross-center migration, report drafting | Wang Haoran |
